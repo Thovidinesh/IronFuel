@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           Int               @id @default(autoincrement())
+  name         String
+  email        String            @unique
+  passwordHash String
+  calorieGoal  Int               @default(2400)
+  proteinGoal  Int               @default(180)
+  carbsGoal    Int               @default(250)
+  fatGoal      Int               @default(75)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  workouts     WorkoutExercise[]
+  meals        Meal[]
+}
+
+model WorkoutExercise {
+  id        Int      @id @default(autoincrement())
+  day       String
+  focus     String?
+  name      String
+  muscle    String
+  sets      Int      @default(3)
+  reps      String   @default("10-12")
+  weight    Float    @default(0)
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Meal {
+  id        Int      @id @default(autoincrement())
+  name      String
+  category  String
+  calories  Int
+  protein   Int      @default(0)
+  carbs     Int      @default(0)
+  fat       Int      @default(0)
+  loggedAt  DateTime @default(now())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
