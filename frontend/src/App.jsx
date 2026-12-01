@@ -1,12 +1,17 @@
-import { useEffect, useState } from 'react'
-import { RotateCcw, Sun, Moon, Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Sun, Moon, Plus } from 'lucide-react'
 import {
   DAYS_OF_WEEK,
   DEFAULT_GOALS,
   DEFAULT_MEALS,
   DEFAULT_WORKOUT_SPLIT,
 } from './data/initialData'
+import { EMPTY_BODY_STATS, hasValidBodyStats } from './data/bmi'
 import { useLocalStorage } from './hooks/useLocalStorage'
+import { fetchCurrentUser } from './services/api'
+import AuthPage from './components/AuthPage'
+import ProfileMenu from './components/ProfileMenu'
+import BmiOnboardingModal from './components/BmiOnboardingModal'
 import OverviewPanel from './components/OverviewPanel'
 import WorkoutPanel from './components/WorkoutPanel'
 import DietPanel from './components/DietPanel'
@@ -24,35 +29,132 @@ const DEFAULT_PROFILE = {
   goal: 'Lean Strength',
 }
 
-const DEFAULT_BODY_STATS = {
-  heightCm: 175,
-  weightKg: 72,
-  age: 25,
-  gender: 'male',
-  activity: 'moderate',
-}
-
 export default function App() {
   const [activeTab, setActiveTab] = useState('overview')
   const [selectedDay, setSelectedDay] = useState(getTodayName)
   const [theme, setTheme] = useLocalStorage('ironfuel_theme_v1', 'dark')
+  const [authToken, setAuthToken] = useLocalStorage('ironfuel_token_v1', '')
+  const [guestMode, setGuestMode] = useLocalStorage('ironfuel_guest_v1', false)
+  const [authUser, setAuthUser] = useState(null)
+
   const [selectedCoachId, setSelectedCoachId] = useLocalStorage('ironfuel_coach_v1', 'strict')
   const [userProfile, setUserProfile] = useLocalStorage('ironfuel_profile_v1', DEFAULT_PROFILE)
-  const [bodyStats, setBodyStats] = useLocalStorage('ironfuel_body_v1', DEFAULT_BODY_STATS)
-  const [editingProfile, setEditingProfile] = useState(false)
+  const [bodyStatsByUser, setBodyStatsByUser] = useLocalStorage('ironfuel_body_map_v2', {})
+  const [bmiPromptedByUser, setBmiPromptedByUser] = useLocalStorage('ironfuel_bmi_prompted_v1', {})
+  const [showBmiModal, setShowBmiModal] = useState(false)
 
-  const [workoutSplit, setWorkoutSplit] = useLocalStorage('ironfuel_workouts_v1', DEFAULT_WORKOUT_SPLIT)
-  const [meals, setMeals] = useLocalStorage('ironfuel_meals_v1', DEFAULT_MEALS)
+  const [workoutSplit, setWorkoutSplit] = useLocalStorage('ironfuel_workouts_v2', DEFAULT_WORKOUT_SPLIT)
+  const [meals, setMeals] = useLocalStorage('ironfuel_meals_v2', DEFAULT_MEALS)
   const [goals, setGoals] = useLocalStorage('ironfuel_goals_v1', DEFAULT_GOALS)
-  const [waterGlasses, setWaterGlasses] = useLocalStorage('ironfuel_water_v1', 5)
-  const [dailySteps, setDailySteps] = useLocalStorage('ironfuel_steps_v1', 6850)
+  const [waterGlasses, setWaterGlasses] = useLocalStorage('ironfuel_water_v2', 0)
+  const [dailySteps, setDailySteps] = useLocalStorage('ironfuel_steps_v2', 0)
+
+  const userStorageKey = authUser?.email || (guestMode ? 'demo' : 'default')
+  const bodyStats = bodyStatsByUser[userStorageKey] || EMPTY_BODY_STATS
+  const bmiCheckRef = useRef({ bodyStatsByUser, bmiPromptedByUser })
+
+  useEffect(() => {
+    bmiCheckRef.current = { bodyStatsByUser, bmiPromptedByUser }
+  }, [bodyStatsByUser, bmiPromptedByUser])
+
+  const updateBodyStats = (nextStats) => {
+    setBodyStatsByUser((prev) => ({
+      ...prev,
+      [userStorageKey]: nextStats,
+    }))
+  }
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
 
+  useEffect(() => {
+    if (!authToken) return undefined
+    let cancelled = false
+    fetchCurrentUser(authToken)
+      .then((data) => {
+        if (cancelled || !data?.user) return
+        setAuthUser(data.user)
+        setUserProfile({
+          name: data.user.name,
+          goal: data.user.goal || 'Lean Strength',
+        })
+        const key = data.user.email
+        const { bodyStatsByUser: savedMap, bmiPromptedByUser: promptedMap } = bmiCheckRef.current
+        if (!hasValidBodyStats(savedMap[key]) && !promptedMap[key]) {
+          setShowBmiModal(true)
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setAuthToken('')
+          setAuthUser(null)
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [authToken, setAuthToken, setUserProfile])
+
   const toggleTheme = () => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+  }
+
+  const handleAuthSuccess = ({ token, user }) => {
+    setAuthToken(token)
+    setAuthUser(user)
+    setGuestMode(false)
+    setUserProfile({
+      name: user.name,
+      goal: user.goal || 'Lean Strength',
+    })
+    setGoals((prev) => ({
+      ...prev,
+      calories: user.calorieGoal || prev.calories,
+      protein: user.proteinGoal || prev.protein,
+      carbs: user.carbsGoal || prev.carbs,
+      fat: user.fatGoal || prev.fat,
+    }))
+    setActiveTab('overview')
+
+    const existingBody = bodyStatsByUser[user.email]
+    if (!hasValidBodyStats(existingBody)) {
+      setShowBmiModal(true)
+    }
+  }
+
+  const handleSignOut = () => {
+    setAuthToken('')
+    setAuthUser(null)
+    setGuestMode(false)
+    setShowBmiModal(false)
+  }
+
+  const handleSaveProfile = (updated) => {
+    setUserProfile(updated)
+    setAuthUser((prev) => (prev ? { ...prev, ...updated } : prev))
+  }
+
+  const handleSaveBmiModal = (newStats) => {
+    updateBodyStats(newStats)
+    setBmiPromptedByUser((prev) => ({ ...prev, [userStorageKey]: true }))
+    setShowBmiModal(false)
+    setActiveTab('bmi')
+  }
+
+  const handleCloseBmiModal = () => {
+    setBmiPromptedByUser((prev) => ({ ...prev, [userStorageKey]: true }))
+    setShowBmiModal(false)
+  }
+
+  const handleUpdateDayFocus = (day, focus) => {
+    setWorkoutSplit((prev) => ({
+      ...prev,
+      [day]: {
+        ...(prev[day] || { exercises: [] }),
+        focus,
+      },
+    }))
   }
 
   const handleToggleExercise = (day, exerciseId) => {
@@ -113,10 +215,21 @@ export default function App() {
     setWorkoutSplit(DEFAULT_WORKOUT_SPLIT)
     setMeals(DEFAULT_MEALS)
     setGoals(DEFAULT_GOALS)
-    setWaterGlasses(5)
-    setDailySteps(6850)
+    setWaterGlasses(0)
+    setDailySteps(0)
     setSelectedCoachId('strict')
-    setBodyStats(DEFAULT_BODY_STATS)
+    updateBodyStats(EMPTY_BODY_STATS)
+  }
+
+  if (!authToken && !guestMode) {
+    return (
+      <AuthPage
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onAuthSuccess={handleAuthSuccess}
+        onContinueDemo={() => setGuestMode(true)}
+      />
+    )
   }
 
   const todayExercises = workoutSplit[selectedDay]?.exercises || []
@@ -199,56 +312,19 @@ export default function App() {
                 {theme === 'dark' ? <Sun size={15} color="var(--orange)" /> : <Moon size={15} color="var(--blue)" />}
                 {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
               </button>
-              <button
-                type="button"
-                className="avatar-badge"
-                onClick={() => setEditingProfile((prev) => !prev)}
-                title="Customize Name & Goal"
-              >
-                {initials}
-              </button>
-              <button
-                type="button"
-                className="circle-icon-btn"
-                onClick={handleResetDefaults}
-                title="Reset sample data"
-              >
-                <RotateCcw size={15} />
-              </button>
+
+              <ProfileMenu
+                initials={initials}
+                userProfile={userProfile}
+                authUser={authUser}
+                authToken={authToken}
+                goals={goals}
+                onSaveProfile={handleSaveProfile}
+                onResetDefaults={handleResetDefaults}
+                onSignOut={handleSignOut}
+              />
             </div>
           </header>
-
-          {editingProfile && (
-            <div className="card" style={{ marginBottom: 18 }}>
-              <div className="card-header" style={{ marginBottom: 8 }}>
-                <span className="card-title">Personalize Profile</span>
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  style={{ padding: '6px 14px' }}
-                  onClick={() => setEditingProfile(false)}
-                >
-                  Done
-                </button>
-              </div>
-              <div className="form-grid" style={{ marginTop: 6 }}>
-                <input
-                  className="input"
-                  type="text"
-                  placeholder="Your name"
-                  value={userProfile.name}
-                  onChange={(e) => setUserProfile({ ...userProfile, name: e.target.value })}
-                />
-                <input
-                  className="input"
-                  type="text"
-                  placeholder="Fitness goal (e.g., Fat Loss, Muscle Gain)"
-                  value={userProfile.goal}
-                  onChange={(e) => setUserProfile({ ...userProfile, goal: e.target.value })}
-                />
-              </div>
-            </div>
-          )}
 
           <main>
             {activeTab === 'overview' && (
@@ -272,6 +348,7 @@ export default function App() {
                 selectedDay={selectedDay}
                 onSelectDay={setSelectedDay}
                 workoutSplit={workoutSplit}
+                onUpdateDayFocus={handleUpdateDayFocus}
                 onToggleExercise={handleToggleExercise}
                 onAddExercise={handleAddExercise}
                 onDeleteExercise={handleDeleteExercise}
@@ -307,15 +384,25 @@ export default function App() {
             {activeTab === 'bmi' && (
               <BmiPanel
                 bodyStats={bodyStats}
-                onUpdateBodyStats={setBodyStats}
+                onUpdateBodyStats={updateBodyStats}
                 selectedCoachId={selectedCoachId}
                 goals={goals}
                 onApplyGoals={setGoals}
+                onOpenBmiModal={() => setShowBmiModal(true)}
               />
             )}
           </main>
         </div>
       </div>
+
+      {showBmiModal && (
+        <BmiOnboardingModal
+          userName={userProfile.name}
+          initialStats={bodyStats}
+          onSave={handleSaveBmiModal}
+          onClose={handleCloseBmiModal}
+        />
+      )}
     </div>
   )
 }

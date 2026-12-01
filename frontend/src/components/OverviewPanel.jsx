@@ -45,12 +45,12 @@ export default function OverviewPanel({
   const [selectedMacro, setSelectedMacro] = useState(null)
   const [quoteIdx, setQuoteIdx] = useState(0)
 
-  const dayWorkout = workoutSplit[selectedDay] || { focus: 'Rest Day', exercises: [] }
+  const dayWorkout = workoutSplit[selectedDay] || { focus: '', exercises: [] }
   const exercises = dayWorkout.exercises || []
   const completedCount = exercises.filter((ex) => ex.completed).length
   const pendingCount = exercises.length - completedCount
-  const isRestDay = exercises.length === 0 || selectedDay === 'Sunday'
-  const workoutPct = exercises.length ? Math.round((completedCount / exercises.length) * 100) : 100
+  const hasWorkout = exercises.length > 0
+  const workoutPct = hasWorkout ? Math.round((completedCount / exercises.length) * 100) : 0
 
   const totalWeeklySets = DAYS_OF_WEEK.reduce((sum, day) => {
     const list = workoutSplit[day]?.exercises || []
@@ -89,7 +89,7 @@ export default function OverviewPanel({
   const weeklyBars = DAYS_OF_WEEK.map((day) => {
     const list = workoutSplit[day]?.exercises || []
     const daySets = list.reduce((s, ex) => s + Number(ex.sets || 0), 0)
-    const heightPct = Math.max(20, Math.min(100, daySets * 5))
+    const heightPct = daySets === 0 ? 12 : Math.min(100, Math.max(22, daySets * 5))
     return { day, isToday: day === selectedDay, heightPct }
   })
 
@@ -100,10 +100,10 @@ export default function OverviewPanel({
 
   // Proportional 3-color semi-arch segments using pathLength="100"
   const totalMacroGrams = Math.max(1, totals.protein + totals.carbs + totals.fat)
-  const fillPct = Math.min(100, Math.max(12, Math.round((totals.calories / (goals.calories || 1)) * 100)))
-  const proteinArc = Math.round((totals.protein / totalMacroGrams) * fillPct)
-  const carbsArc = Math.round((totals.carbs / totalMacroGrams) * fillPct)
-  const fatArc = Math.max(4, fillPct - proteinArc - carbsArc)
+  const fillPct = totals.calories === 0 ? 0 : Math.min(100, Math.round((totals.calories / (goals.calories || 1)) * 100))
+  const proteinArc = totals.calories === 0 ? 0 : Math.round((totals.protein / totalMacroGrams) * fillPct)
+  const carbsArc = totals.calories === 0 ? 0 : Math.round((totals.carbs / totalMacroGrams) * fillPct)
+  const fatArc = totals.calories === 0 ? 0 : Math.max(0, fillPct - proteinArc - carbsArc)
 
   const macroDetails = {
     protein: {
@@ -137,51 +137,53 @@ export default function OverviewPanel({
     setSelectedMacro((prev) => (prev === key ? null : key))
   }
 
-  // Trend chart data
-  const chartSeries = {
-    Today: [62, 68, 71, 74, 79, Math.max(40, dailyScore)],
-    '1w': [64, 72, 70, 81, 76, 86, Math.max(45, dailyScore)],
-    '1m': [58, 65, 74, 69, 82, 85, 88],
-    ALL: [52, 61, 68, 75, 79, 84, 90],
-  }
-  const points = chartSeries[scoreRange] || chartSeries['1w']
+  // Real 7-day trend computed from actual logged split & today's score (no dummy data)
+  const dayScores = DAYS_OF_WEEK.map((day) => {
+    if (day === selectedDay) return dailyScore
+    const list = workoutSplit[day]?.exercises || []
+    if (list.length === 0) return 0
+    const done = list.filter((e) => e.completed).length
+    return Math.round((done / list.length) * 100)
+  })
+  const points = scoreRange === 'Today' ? [0, dailyScore] : dayScores
   const svgW = 380
   const svgH = 96
   const coords = points.map((val, idx) => {
-    const x = (idx / (points.length - 1)) * (svgW - 28) + 14
-    const y = svgH - 12 - ((val - 40) / 60) * (svgH - 30)
+    const x = (idx / Math.max(1, points.length - 1)) * (svgW - 28) + 14
+    const y = svgH - 12 - (val / 100) * (svgH - 30)
     return [x, Math.max(16, Math.min(svgH - 10, y))]
   })
   const linePath = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`).join(' ')
   const areaPath = `${linePath} L ${coords[coords.length - 1][0].toFixed(1)} ${svgH} L ${coords[0][0].toFixed(1)} ${svgH} Z`
   const lastCoord = coords[coords.length - 1]
 
-  const shortFocus = dayWorkout.focus.split('(')[0].trim()
+  const shortFocus = dayWorkout.focus ? dayWorkout.focus.split('(')[0].trim() : 'Rest Day'
   const greeting = getTimeGreeting()
 
   let workoutStatusHeadline = "Here's today's assignment."
   let workoutActionText = 'Stop scrolling. Start training.'
-  if (isRestDay && pendingCount === 0) {
+  if (!hasWorkout) {
     workoutStatusHeadline = 'Rest day. Recovery is part of the plan.'
-    workoutActionText = 'Recovery plan'
-  } else if (exercises.length === 0) {
-    workoutStatusHeadline = 'Rest day. Recovery is part of the plan.'
-    workoutActionText = 'Add session'
+    workoutActionText = 'Add exercises'
   } else if (pendingCount === 0) {
     workoutStatusHeadline = "That's another promise kept."
     workoutActionText = 'Review sets'
   }
 
   const progressCallout =
-    dailyScore >= 65
+    dailyScore === 0
+      ? 'Log a workout, meal, or water glass to start building your trend.'
+      : dailyScore >= 65
       ? 'Your strength is improving. Keep the momentum.'
       : "You've been inconsistent this week. Let's fix that."
 
   const nextMealSuggestion =
-    remainingCalories < 0
+    meals.length === 0
+      ? 'No meals logged yet today. Add your first meal to track calories and protein.'
+      : remainingCalories < 0
       ? "You've gone over today's target. Let's review what happened."
       : proteinLeft > 0
-      ? `Here's what I'd eat next: Greek yogurt + whey (~38g protein) to close your ${proteinLeft}g gap.`
+      ? `You're still short on protein (${proteinLeft}g left). Open Diet to log your next meal.`
       : "Good. That's all your protein sorted for today."
 
   return (
@@ -613,14 +615,16 @@ export default function OverviewPanel({
             <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
               <div>
                 <span className="metric-big" style={{ fontSize: '1.35rem' }}>
-                  {bmiMetrics.bmi}
+                  {bmiMetrics.hasStats ? bmiMetrics.bmi : '—'}
                 </span>
                 <span className="metric-unit">BMI</span>
               </div>
               <span className={`pill ${bmiMetrics.pillClass}`}>{bmiMetrics.category}</span>
             </div>
             <div className="stat-sub" style={{ fontSize: '0.76rem' }}>
-              {bmiMetrics.weightKg} kg • {bmiMetrics.heightCm} cm • Maint: {bmiMetrics.tdee} kcal
+              {bmiMetrics.hasStats
+                ? `${bmiMetrics.weightKg} kg • ${bmiMetrics.heightCm} cm • Maint: ${bmiMetrics.tdee} kcal`
+                : 'Add your height, weight & age in BMI Report'}
             </div>
           </div>
 

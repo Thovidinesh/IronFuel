@@ -5,10 +5,55 @@ export const ACTIVITY_LEVELS = [
   { id: 'active', label: 'Hard training (6–7 days/wk)', factor: 1.725 },
 ]
 
+export const EMPTY_BODY_STATS = {
+  heightCm: '',
+  weightKg: '',
+  age: '',
+  gender: 'male',
+  activity: 'moderate',
+}
+
+export function hasValidBodyStats(bodyStats) {
+  if (!bodyStats) return false
+  const heightCm = Number(bodyStats.heightCm)
+  const weightKg = Number(bodyStats.weightKg)
+  const age = Number(bodyStats.age)
+  return (
+    Number.isFinite(heightCm) &&
+    heightCm >= 100 &&
+    heightCm <= 250 &&
+    Number.isFinite(weightKg) &&
+    weightKg >= 30 &&
+    weightKg <= 300 &&
+    Number.isFinite(age) &&
+    age >= 12 &&
+    age <= 100
+  )
+}
+
 export function calculateBmiMetrics(bodyStats) {
-  const heightCm = Math.max(100, Number(bodyStats.heightCm) || 175)
-  const weightKg = Math.max(30, Number(bodyStats.weightKg) || 72)
-  const age = Math.max(14, Number(bodyStats.age) || 25)
+  if (!hasValidBodyStats(bodyStats)) {
+    return {
+      hasStats: false,
+      heightCm: null,
+      weightKg: null,
+      age: null,
+      gender: bodyStats?.gender === 'female' ? 'female' : 'male',
+      bmi: null,
+      category: 'Not Set',
+      pillClass: 'pill-blue',
+      minHealthyKg: null,
+      maxHealthyKg: null,
+      bmr: null,
+      tdee: null,
+      recommendedProtein: null,
+      markerPct: 0,
+    }
+  }
+
+  const heightCm = Number(bodyStats.heightCm)
+  const weightKg = Number(bodyStats.weightKg)
+  const age = Number(bodyStats.age)
   const gender = bodyStats.gender === 'female' ? 'female' : 'male'
   const activity = ACTIVITY_LEVELS.find((a) => a.id === bodyStats.activity) || ACTIVITY_LEVELS[2]
 
@@ -37,6 +82,7 @@ export function calculateBmiMetrics(bodyStats) {
   const markerPct = Math.max(2, Math.min(98, Math.round(((bmi - 15) / 20) * 100)))
 
   return {
+    hasStats: true,
     heightCm,
     weightKg,
     age,

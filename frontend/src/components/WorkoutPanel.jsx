@@ -6,6 +6,7 @@ export default function WorkoutPanel({
   selectedDay,
   onSelectDay,
   workoutSplit,
+  onUpdateDayFocus,
   onToggleExercise,
   onAddExercise,
   onDeleteExercise,
@@ -34,7 +35,7 @@ export default function WorkoutPanel({
     return () => window.clearInterval(id)
   }, [timerRunning])
 
-  const dayWorkout = workoutSplit[selectedDay] || { focus: 'Rest Day', exercises: [] }
+  const dayWorkout = workoutSplit[selectedDay] || { focus: '', exercises: [] }
   const completedCount = dayWorkout.exercises.filter((e) => e.completed).length
   const allDone = dayWorkout.exercises.length > 0 && completedCount === dayWorkout.exercises.length
 
@@ -137,7 +138,7 @@ export default function WorkoutPanel({
             <div>
               <h2 className="card-title">Here&apos;s today&apos;s assignment.</h2>
               <p className="stat-sub">
-                {selectedDay} — {dayWorkout.focus}
+                {selectedDay} — {dayWorkout.focus || 'No focus set yet'}
               </p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -201,6 +202,15 @@ export default function WorkoutPanel({
             <h2 className="card-title">Add to {selectedDay}&apos;s plan</h2>
           </div>
           <p className="stat-sub">Stop scrolling. Start training. Add lifts, cardio, or mobility work below.</p>
+          <div style={{ marginTop: 12 }}>
+            <input
+              className="input"
+              type="text"
+              placeholder={`${selectedDay} focus (e.g., Push, Pull, Legs)`}
+              value={dayWorkout.focus || ''}
+              onChange={(e) => onUpdateDayFocus(selectedDay, e.target.value)}
+            />
+          </div>
           <form onSubmit={handleSubmit}>
             <div className="form-grid">
               <input
