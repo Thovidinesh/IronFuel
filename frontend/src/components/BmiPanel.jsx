@@ -8,11 +8,15 @@ export default function BmiPanel({
   selectedCoachId,
   goals,
   onApplyGoals,
+  onOpenBmiModal,
 }) {
   const metrics = calculateBmiMetrics(bodyStats)
   const activeCoach = COACHES.find((c) => c.id === selectedCoachId) || COACHES[0]
 
   const getCoachBmiTake = () => {
+    if (!metrics.hasStats) {
+      return 'Fill in your height, weight, and age to unlock your BMI classification, resting burn, and personalized protein target.'
+    }
     if (activeCoach.id === 'strict') {
       if (metrics.bmi >= 25) {
         return `Your BMI is ${metrics.bmi}. If that's mostly muscle, keep pushing weights. If not, tighten your calories to ${metrics.tdee - 350} kcal and hit ${metrics.recommendedProtein}g protein.`
@@ -29,16 +33,27 @@ export default function BmiPanel({
   }
 
   const targetsAlreadyApplied =
-    goals.calories === metrics.tdee && goals.protein === metrics.recommendedProtein
+    metrics.hasStats &&
+    goals.calories === metrics.tdee &&
+    goals.protein === metrics.recommendedProtein
 
   return (
     <div>
+      {!metrics.hasStats && (
+        <div className="notice-banner" style={{ background: 'var(--bg-card)', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <span>No body measurements saved yet. Enter your height, weight, and age below to calculate your BMI report.</span>
+          <button type="button" className="btn btn-primary" style={{ padding: '7px 14px' }} onClick={onOpenBmiModal}>
+            Quick Setup Popup
+          </button>
+        </div>
+      )}
+
       <div className="macro-row">
         <div className="macro-box">
           <div className="stat-sub">Body Mass Index</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
             <span className="metric-big" style={{ fontSize: '1.75rem' }}>
-              {metrics.bmi}
+              {metrics.hasStats ? metrics.bmi : '—'}
             </span>
             <span className={`pill ${metrics.pillClass}`}>{metrics.category}</span>
           </div>
@@ -47,7 +62,7 @@ export default function BmiPanel({
         <div className="macro-box">
           <div className="stat-sub">Healthy weight for your height</div>
           <div className="metric-big" style={{ fontSize: '1.5rem', marginTop: 6 }}>
-            {metrics.minHealthyKg}–{metrics.maxHealthyKg}{' '}
+            {metrics.hasStats ? `${metrics.minHealthyKg}–${metrics.maxHealthyKg}` : '—'}{' '}
             <span className="metric-unit">kg</span>
           </div>
         </div>
@@ -55,14 +70,14 @@ export default function BmiPanel({
         <div className="macro-box">
           <div className="stat-sub">Daily maintenance (TDEE)</div>
           <div className="metric-big" style={{ fontSize: '1.5rem', marginTop: 6, color: 'var(--orange)' }}>
-            {metrics.tdee.toLocaleString()} <span className="metric-unit">kcal</span>
+            {metrics.hasStats ? metrics.tdee.toLocaleString() : '—'} <span className="metric-unit">kcal</span>
           </div>
         </div>
 
         <div className="macro-box">
           <div className="stat-sub">Suggested gym protein</div>
           <div className="metric-big" style={{ fontSize: '1.5rem', marginTop: 6, color: 'var(--emerald)' }}>
-            {metrics.recommendedProtein}g <span className="metric-unit">/ day</span>
+            {metrics.hasStats ? `${metrics.recommendedProtein}g` : '—'} <span className="metric-unit">/ day</span>
           </div>
         </div>
       </div>
@@ -71,12 +86,12 @@ export default function BmiPanel({
         <div className="card">
           <div className="card-header">
             <span className="card-title">
-              <Scale size={18} color="var(--orange)" /> Update Body Measurements
+              <Scale size={18} color="var(--orange)" /> Body Measurements
             </span>
-            <span className="pill pill-orange">Live Report</span>
+            <span className="pill pill-orange">{metrics.hasStats ? 'Live Report' : 'Needs Input'}</span>
           </div>
           <p className="stat-sub">
-            Adjust your stats to recalculate your BMI, resting burn, and daily calorie maintenance.
+            Enter your stats to calculate your BMI, resting burn, and daily calorie maintenance.
           </p>
 
           <div className="form-grid" style={{ marginTop: 14 }}>
@@ -86,10 +101,14 @@ export default function BmiPanel({
                 className="input"
                 type="number"
                 min="100"
-                max="240"
-                value={bodyStats.heightCm}
+                max="250"
+                placeholder="e.g., 175"
+                value={bodyStats.heightCm ?? ''}
                 onChange={(e) =>
-                  onUpdateBodyStats({ ...bodyStats, heightCm: Number(e.target.value) || 0 })
+                  onUpdateBodyStats({
+                    ...bodyStats,
+                    heightCm: e.target.value === '' ? '' : Number(e.target.value),
+                  })
                 }
               />
             </label>
@@ -100,11 +119,15 @@ export default function BmiPanel({
                 className="input"
                 type="number"
                 min="30"
-                max="250"
+                max="300"
                 step="0.5"
-                value={bodyStats.weightKg}
+                placeholder="e.g., 72"
+                value={bodyStats.weightKg ?? ''}
                 onChange={(e) =>
-                  onUpdateBodyStats({ ...bodyStats, weightKg: Number(e.target.value) || 0 })
+                  onUpdateBodyStats({
+                    ...bodyStats,
+                    weightKg: e.target.value === '' ? '' : Number(e.target.value),
+                  })
                 }
               />
             </label>
@@ -114,11 +137,15 @@ export default function BmiPanel({
               <input
                 className="input"
                 type="number"
-                min="14"
-                max="95"
-                value={bodyStats.age}
+                min="12"
+                max="100"
+                placeholder="e.g., 25"
+                value={bodyStats.age ?? ''}
                 onChange={(e) =>
-                  onUpdateBodyStats({ ...bodyStats, age: Number(e.target.value) || 0 })
+                  onUpdateBodyStats({
+                    ...bodyStats,
+                    age: e.target.value === '' ? '' : Number(e.target.value),
+                  })
                 }
               />
             </label>
@@ -127,7 +154,7 @@ export default function BmiPanel({
               Sex (for BMR)
               <select
                 className="input"
-                value={bodyStats.gender}
+                value={bodyStats.gender || 'male'}
                 onChange={(e) => onUpdateBodyStats({ ...bodyStats, gender: e.target.value })}
               >
                 <option value="male">Male</option>
@@ -139,7 +166,7 @@ export default function BmiPanel({
               Weekly training activity
               <select
                 className="input"
-                value={bodyStats.activity}
+                value={bodyStats.activity || 'moderate'}
                 onChange={(e) => onUpdateBodyStats({ ...bodyStats, activity: e.target.value })}
               >
                 {ACTIVITY_LEVELS.map((lvl) => (
@@ -158,17 +185,18 @@ export default function BmiPanel({
               <span className="card-title">
                 <Activity size={18} color="var(--blue-bright)" /> BMI Range &amp; Trainer Take
               </span>
-              <span className="stat-sub">BMR: {metrics.bmr} kcal</span>
+              <span className="stat-sub">BMR: {metrics.hasStats ? `${metrics.bmr} kcal` : '—'}</span>
             </div>
 
-            {/* BMI Spectrum Bar */}
             <div className="bmi-scale-wrap">
               <div className="bmi-scale-bar">
                 <span className="bmi-seg bmi-under" />
                 <span className="bmi-seg bmi-normal" />
                 <span className="bmi-seg bmi-over" />
                 <span className="bmi-seg bmi-obese" />
-                <span className="bmi-marker" style={{ left: `${metrics.markerPct}%` }} />
+                {metrics.hasStats && (
+                  <span className="bmi-marker" style={{ left: `${metrics.markerPct}%` }} />
+                )}
               </div>
               <div className="bmi-scale-labels">
                 <span>Under &lt;18.5</span>
@@ -198,6 +226,7 @@ export default function BmiPanel({
             <button
               type="button"
               className={`btn ${targetsAlreadyApplied ? 'btn-ghost' : 'btn-primary'}`}
+              disabled={!metrics.hasStats}
               onClick={() =>
                 onApplyGoals({
                   ...goals,

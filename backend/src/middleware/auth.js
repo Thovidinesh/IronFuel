@@ -3,7 +3,7 @@ const env = require('../config/env')
 
 function authenticateToken(req, res, next) {
   const authHeader = req.headers.authorization || ''
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : null
 
   if (!token) {
     return res.status(401).json({ error: 'Authentication token required' })
