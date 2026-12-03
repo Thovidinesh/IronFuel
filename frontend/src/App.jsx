@@ -6,7 +6,7 @@ import {
   DEFAULT_MEALS,
   DEFAULT_WORKOUT_SPLIT,
 } from './data/initialData'
-import { EMPTY_BODY_STATS, hasValidBodyStats } from './data/bmi'
+import { EMPTY_BODY_STATS, calculateBmiMetrics, hasValidBodyStats } from './data/bmi'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { fetchCurrentUser } from './services/api'
 import AuthPage from './components/AuthPage'
@@ -30,8 +30,39 @@ const DEFAULT_PROFILE = {
   workoutPlace: 'Going to Gym',
 }
 
+const TAB_TO_PATH = {
+  overview: '/dashboard',
+  workout: '/workouts',
+  diet: '/diet',
+  coach: '/trainer',
+  bmi: '/bmi',
+}
+
+const PATH_TO_TAB = {
+  '/': 'overview',
+  '/dashboard': 'overview',
+  '/workouts': 'workout',
+  '/diet': 'diet',
+  '/trainer': 'coach',
+  '/bmi': 'bmi',
+}
+
+function getInitialTab() {
+  const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/'
+  if (cleanPath !== '/' && PATH_TO_TAB[cleanPath]) {
+    return PATH_TO_TAB[cleanPath]
+  }
+  try {
+    const saved = window.localStorage.getItem('ironfuel_active_tab_v1')
+    if (saved && TAB_TO_PATH[saved]) return saved
+  } catch {
+    // Ignore storage read errors
+  }
+  return 'overview'
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState('overview')
+  const [activeTab, setActiveTab] = useState(getInitialTab)
   const [selectedDay, setSelectedDay] = useState(getTodayName)
   const [theme, setTheme] = useLocalStorage('ironfuel_theme_v1', 'dark')
   const [authToken, setAuthToken] = useLocalStorage('ironfuel_token_v1', '')
@@ -69,6 +100,29 @@ export default function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('ironfuel_active_tab_v1', activeTab)
+    } catch {
+      // Ignore storage write errors
+    }
+    if (!authToken && !guestMode) return
+    const targetPath = TAB_TO_PATH[activeTab] || '/dashboard'
+    if (window.location.pathname !== targetPath || window.location.hash) {
+      window.history.pushState(null, '', targetPath)
+    }
+  }, [activeTab, authToken, guestMode])
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/'
+      const nextTab = PATH_TO_TAB[cleanPath]
+      if (nextTab) setActiveTab(nextTab)
+    }
+    window.addEventListener('popstate', handlePopState)
+    return () => window.removeEventListener('popstate', handlePopState)
+  }, [])
 
   useEffect(() => {
     if (!authToken) return undefined
@@ -139,6 +193,13 @@ export default function App() {
     setAuthUser(null)
     setGuestMode(false)
     setShowBmiModal(false)
+    setActiveTab('overview')
+    try {
+      window.localStorage.removeItem('ironfuel_active_tab_v1')
+    } catch {
+      // Ignore storage errors
+    }
+    window.history.replaceState(null, '', '/')
   }
 
   const handleSaveProfile = (updated) => {
@@ -252,6 +313,9 @@ export default function App() {
   const pendingExercises = todayExercises.filter((e) => !e.completed).length
   const totalCalories = meals.reduce((sum, m) => sum + Number(m.calories || 0), 0)
   const totalProtein = meals.reduce((sum, m) => sum + Number(m.protein || 0), 0)
+  const totalCarbs = meals.reduce((sum, m) => sum + Number(m.carbs || 0), 0)
+  const totalFat = meals.reduce((sum, m) => sum + Number(m.fat || 0), 0)
+  const bmiMetrics = calculateBmiMetrics(bodyStats)
 
   const initials = (userProfile.name || 'A')
     .split(' ')
@@ -404,6 +468,25 @@ export default function App() {
               <CoachPanel
                 selectedCoachId={selectedCoachId}
                 onSelectCoach={setSelectedCoachId}
+                authToken={authToken}
+                userProfile={userProfile}
+                aiContext={{
+                  bmi: bmiMetrics.hasStats ? bmiMetrics : null,
+                  workout: {
+                    day: selectedDay,
+                    focus: workoutSplit[selectedDay]?.focus || '',
+                    completedCount: todayExercises.length - pendingExercises,
+                    totalCount: todayExercises.length,
+                  },
+                  diet: {
+                    calories: totalCalories,
+                    protein: totalProtein,
+                    carbs: totalCarbs,
+                    fat: totalFat,
+                    waterMl: waterGlasses * 250,
+                    steps: dailySteps,
+                  },
+                }}
                 stats={{
                   pendingExercises,
                   totalExercises: todayExercises.length,
