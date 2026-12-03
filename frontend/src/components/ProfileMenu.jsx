@@ -10,6 +10,8 @@ const GOAL_OPTIONS = [
   'General Fitness',
 ]
 
+const WORKOUT_PLACE_OPTIONS = ['Going to Gym', 'Home Workout']
+
 export default function ProfileMenu({
   initials,
   userProfile,
@@ -23,6 +25,9 @@ export default function ProfileMenu({
   const [open, setOpen] = useState(false)
   const [draftName, setDraftName] = useState(userProfile.name || 'Athlete')
   const [draftGoal, setDraftGoal] = useState(userProfile.goal || 'Lean Strength')
+  const [draftWorkoutPlace, setDraftWorkoutPlace] = useState(
+    userProfile.workoutPlace || 'Going to Gym'
+  )
   const [saving, setSaving] = useState(false)
   const [savedMsg, setSavedMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
@@ -54,6 +59,7 @@ export default function ProfileMenu({
       if (next) {
         setDraftName(userProfile.name || 'Athlete')
         setDraftGoal(userProfile.goal || 'Lean Strength')
+        setDraftWorkoutPlace(userProfile.workoutPlace || 'Going to Gym')
         setSavedMsg('')
         setErrorMsg('')
       }
@@ -77,15 +83,18 @@ export default function ProfileMenu({
         const res = await updateProfileApi(authToken, {
           name: cleanName,
           goal: draftGoal,
+          workoutPlace: draftWorkoutPlace,
         })
         onSaveProfile({
           name: res.user.name,
           goal: res.user.goal,
+          workoutPlace: res.user.workoutPlace || draftWorkoutPlace,
         })
       } else {
         onSaveProfile({
           name: cleanName,
           goal: draftGoal,
+          workoutPlace: draftWorkoutPlace,
         })
       }
       setSavedMsg('Saved')
@@ -132,7 +141,8 @@ export default function ProfileMenu({
 
           <div className="profile-pop-meta">
             <span>
-              <User size={12} /> {userProfile.goal || 'Lean Strength'}
+              <User size={12} /> {userProfile.goal || 'Lean Strength'} •{' '}
+              {userProfile.workoutPlace || 'Going to Gym'}
             </span>
             <span>
               {goals.calories} kcal • {goals.protein}g P
@@ -168,6 +178,24 @@ export default function ProfileMenu({
                 {selectOptions.map((option) => (
                   <option key={option} value={option}>
                     {option}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="auth-field">
+              <span>Workout location</span>
+              <select
+                className="input"
+                value={draftWorkoutPlace}
+                onChange={(e) => {
+                  setDraftWorkoutPlace(e.target.value)
+                  setSavedMsg('')
+                }}
+              >
+                {WORKOUT_PLACE_OPTIONS.map((place) => (
+                  <option key={place} value={place}>
+                    {place}
                   </option>
                 ))}
               </select>

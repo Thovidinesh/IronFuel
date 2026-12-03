@@ -13,20 +13,35 @@ async function request(path, options = {}) {
       },
     })
   } catch {
-    throw new Error('Cannot reach the backend server. Make sure Express is running on port 5000.')
+    throw new Error('Unable to connect right now. Please try again in a moment.')
   }
 
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new Error(data.error || 'Request failed. Please try again.')
+    const rawError = typeof data.error === 'string' ? data.error.trim() : ''
+    const isTechnical =
+      response.status >= 500 ||
+      !rawError ||
+      rawError.includes('prisma') ||
+      rawError.includes('Prisma') ||
+      rawError.includes('SQL') ||
+      rawError.includes('ECONNREFUSED')
+
+    const friendlyMessage = isTechnical
+      ? 'Something went wrong on our end. Please try again in a moment.'
+      : rawError
+
+    const err = new Error(friendlyMessage)
+    err.status = response.status
+    throw err
   }
   return data
 }
 
-export function registerUser({ name, email, password, goal }) {
+export function registerUser({ name, email, password, goal, workoutPlace }) {
   return request('/auth/register', {
     method: 'POST',
-    body: JSON.stringify({ name, email, password, goal }),
+    body: JSON.stringify({ name, email, password, goal, workoutPlace }),
   })
 }
 
@@ -45,12 +60,12 @@ export function fetchCurrentUser(token) {
   })
 }
 
-export function updateProfileApi(token, { name, goal }) {
+export function updateProfileApi(token, { name, goal, workoutPlace }) {
   return request('/auth/profile', {
     method: 'PATCH',
     headers: {
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ name, goal }),
+    body: JSON.stringify({ name, goal, workoutPlace }),
   })
 }

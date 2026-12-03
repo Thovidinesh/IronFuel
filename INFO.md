@@ -17,3 +17,14 @@ bcryptjs – Password hashing.
 Helmet – Security headers.
 express-rate-limit – API rate limiting.
 Nodemon – Automatic server restarts during development.
+
+#Process for the development 
+->React requests a workout plan.
+->Node.js verifies the user's authentication.
+->Node.js retrieves the user's profile and relevant workout history.
+->Node.js sends the required information to FastAPI.
+->FastAPI constructs the prompt.
+->OpenRouter generates the plan.
+->FastAPI validates the response.
+->Node.js stores the approved plan in PostgreSQL.
+->React displays the plan.

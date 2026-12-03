@@ -12,6 +12,7 @@ model User {
   email        String            @unique
   passwordHash String
   goal         String            @default("Lean Strength")
+  workoutPlace String            @default("Going to Gym")
   calorieGoal  Int               @default(2400)
   proteinGoal  Int               @default(180)
   carbsGoal    Int               @default(250)

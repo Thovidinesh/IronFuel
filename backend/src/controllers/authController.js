@@ -5,11 +5,14 @@ const { prisma } = require('../config/prisma')
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
+const ALLOWED_WORKOUT_PLACES = ['Going to Gym', 'Home Workout']
+
 const SAFE_USER_SELECT = {
   id: true,
   name: true,
   email: true,
   goal: true,
+  workoutPlace: true,
   calorieGoal: true,
   proteinGoal: true,
   carbsGoal: true,
@@ -33,6 +36,8 @@ async function register(req, res, next) {
     const goal = typeof req.body?.goal === 'string' && req.body.goal.trim()
       ? req.body.goal.trim()
       : 'Lean Strength'
+    const rawPlace = typeof req.body?.workoutPlace === 'string' ? req.body.workoutPlace.trim() : ''
+    const workoutPlace = ALLOWED_WORKOUT_PLACES.includes(rawPlace) ? rawPlace : 'Going to Gym'
 
     if (!name || name.length < 2) {
       return res.status(400).json({ error: 'Please enter your name (at least 2 characters).' })
@@ -51,7 +56,7 @@ async function register(req, res, next) {
 
     const passwordHash = await bcrypt.hash(password, 12)
     const user = await prisma.user.create({
-      data: { name, email, passwordHash, goal },
+      data: { name, email, passwordHash, goal, workoutPlace },
       select: SAFE_USER_SELECT,
     })
 
@@ -90,6 +95,7 @@ async function login(req, res, next) {
       name: userRecord.name,
       email: userRecord.email,
       goal: userRecord.goal,
+      workoutPlace: userRecord.workoutPlace,
       calorieGoal: userRecord.calorieGoal,
       proteinGoal: userRecord.proteinGoal,
       carbsGoal: userRecord.carbsGoal,
@@ -129,14 +135,19 @@ async function updateProfile(req, res, next) {
   try {
     const rawName = req.body?.name
     const rawGoal = req.body?.goal
+    const rawPlace = req.body?.workoutPlace
     const name = typeof rawName === 'string' ? rawName.trim() : undefined
     const goal = typeof rawGoal === 'string' ? rawGoal.trim() : undefined
+    const workoutPlace = typeof rawPlace === 'string' ? rawPlace.trim() : undefined
 
     if (name !== undefined && name.length < 2) {
       return res.status(400).json({ error: 'Name must be at least 2 characters.' })
     }
-    if (!name && !goal) {
-      return res.status(400).json({ error: 'Provide a valid name or goal to update.' })
+    if (workoutPlace !== undefined && !ALLOWED_WORKOUT_PLACES.includes(workoutPlace)) {
+      return res.status(400).json({ error: 'Workout preference must be Going to Gym or Home Workout.' })
+    }
+    if (!name && !goal && !workoutPlace) {
+      return res.status(400).json({ error: 'Provide a valid name, goal, or workout preference to update.' })
     }
 
     const user = await prisma.user.update({
@@ -144,6 +155,7 @@ async function updateProfile(req, res, next) {
       data: {
         ...(name ? { name } : {}),
         ...(goal ? { goal } : {}),
+        ...(workoutPlace ? { workoutPlace } : {}),
       },
       select: SAFE_USER_SELECT,
     })
