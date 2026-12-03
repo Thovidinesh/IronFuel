@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit')
 const env = require('./config/env')
 const { pool } = require('./config/db')
 const authRoutes = require('./routes/authRoutes')
+const { logBackendError } = require('./utils/logger')
 
 const app = express()
 
@@ -58,11 +59,17 @@ app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API route not found.' })
 })
 
-app.use((err, _req, res, _next) => {
-  console.error(err)
-  res.status(err.status || 500).json({
-    error: err.message || 'Internal server error',
-  })
+app.use((err, req, res, _next) => {
+  logBackendError(err, req)
+
+  const status = err.status || 500
+  const rawMessage = typeof err.message === 'string' ? err.message : ''
+  const clientMessage =
+    status < 500 && rawMessage
+      ? rawMessage
+      : 'Something went wrong on our end. Please try again in a moment.'
+
+  res.status(status).json({ error: clientMessage })
 })
 
 if (require.main === module) {

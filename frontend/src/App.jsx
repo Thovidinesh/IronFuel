@@ -27,6 +27,7 @@ function getTodayName() {
 const DEFAULT_PROFILE = {
   name: 'Athlete',
   goal: 'Lean Strength',
+  workoutPlace: 'Going to Gym',
 }
 
 export default function App() {
@@ -36,6 +37,7 @@ export default function App() {
   const [authToken, setAuthToken] = useLocalStorage('ironfuel_token_v1', '')
   const [guestMode, setGuestMode] = useLocalStorage('ironfuel_guest_v1', false)
   const [authUser, setAuthUser] = useState(null)
+  const [authError, setAuthError] = useState('')
 
   const [selectedCoachId, setSelectedCoachId] = useLocalStorage('ironfuel_coach_v1', 'strict')
   const [userProfile, setUserProfile] = useLocalStorage('ironfuel_profile_v1', DEFAULT_PROFILE)
@@ -74,10 +76,12 @@ export default function App() {
     fetchCurrentUser(authToken)
       .then((data) => {
         if (cancelled || !data?.user) return
+        setAuthError('')
         setAuthUser(data.user)
         setUserProfile({
           name: data.user.name,
           goal: data.user.goal || 'Lean Strength',
+          workoutPlace: data.user.workoutPlace || 'Going to Gym',
         })
         const key = data.user.email
         const { bodyStatsByUser: savedMap, bmiPromptedByUser: promptedMap } = bmiCheckRef.current
@@ -85,10 +89,15 @@ export default function App() {
           setShowBmiModal(true)
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (!cancelled) {
-          setAuthToken('')
-          setAuthUser(null)
+          if (err?.status === 401 || err?.status === 403 || err?.status === 404) {
+            setAuthToken('')
+            setAuthUser(null)
+            setAuthError('Your session expired. Please sign in again.')
+          } else {
+            setAuthError(err?.message || 'Unable to reach the server. Please try again.')
+          }
         }
       })
     return () => {
@@ -101,12 +110,14 @@ export default function App() {
   }
 
   const handleAuthSuccess = ({ token, user }) => {
+    setAuthError('')
     setAuthToken(token)
     setAuthUser(user)
     setGuestMode(false)
     setUserProfile({
       name: user.name,
       goal: user.goal || 'Lean Strength',
+      workoutPlace: user.workoutPlace || 'Going to Gym',
     })
     setGoals((prev) => ({
       ...prev,
@@ -227,7 +238,12 @@ export default function App() {
         theme={theme}
         onToggleTheme={toggleTheme}
         onAuthSuccess={handleAuthSuccess}
-        onContinueDemo={() => setGuestMode(true)}
+        onContinueDemo={() => {
+          setAuthError('')
+          setGuestMode(true)
+        }}
+        externalError={authError}
+        onClearExternalError={() => setAuthError('')}
       />
     )
   }
@@ -327,6 +343,22 @@ export default function App() {
           </header>
 
           <main>
+            {authError && (
+              <div
+                className="notice-banner notice-warn"
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+              >
+                <span>{authError}</span>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ padding: '4px 10px', fontSize: '0.78rem' }}
+                  onClick={() => setAuthError('')}
+                >
+                  Dismiss
+                </button>
+              </div>
+            )}
             {activeTab === 'overview' && (
               <OverviewPanel
                 selectedDay={selectedDay}

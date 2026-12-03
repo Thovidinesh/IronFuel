@@ -3,20 +3,32 @@ import { Plus, Eye, EyeOff, Sun, Moon, ArrowRight, ShieldCheck, Dumbbell, Flame 
 import { loginUser, registerUser } from '../services/api'
 
 const GOALS = ['Lean Strength', 'Muscle Gain', 'Fat Loss', 'Athletic Endurance']
+const WORKOUT_PLACES = ['Going to Gym', 'Home Workout']
 
-export default function AuthPage({ theme, onToggleTheme, onAuthSuccess, onContinueDemo }) {
+export default function AuthPage({
+  theme,
+  onToggleTheme,
+  onAuthSuccess,
+  onContinueDemo,
+  externalError = '',
+  onClearExternalError,
+}) {
   const [mode, setMode] = useState('login')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [goal, setGoal] = useState('Lean Strength')
+  const [workoutPlace, setWorkoutPlace] = useState('Going to Gym')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  const visibleError = error || externalError
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    if (onClearExternalError) onClearExternalError()
 
     if (mode === 'register' && name.trim().length < 2) {
       setError('Please enter your name (at least 2 characters).')
@@ -31,7 +43,13 @@ export default function AuthPage({ theme, onToggleTheme, onAuthSuccess, onContin
     try {
       const result =
         mode === 'register'
-          ? await registerUser({ name: name.trim(), email: email.trim(), password, goal })
+          ? await registerUser({
+              name: name.trim(),
+              email: email.trim(),
+              password,
+              goal,
+              workoutPlace,
+            })
           : await loginUser({ email: email.trim(), password })
 
       onAuthSuccess(result)
@@ -102,6 +120,7 @@ export default function AuthPage({ theme, onToggleTheme, onAuthSuccess, onContin
                 onClick={() => {
                   setMode('login')
                   setError('')
+                  if (onClearExternalError) onClearExternalError()
                 }}
               >
                 Sign In
@@ -114,6 +133,7 @@ export default function AuthPage({ theme, onToggleTheme, onAuthSuccess, onContin
                 onClick={() => {
                   setMode('register')
                   setError('')
+                  if (onClearExternalError) onClearExternalError()
                 }}
               >
                 Create Account
@@ -131,7 +151,7 @@ export default function AuthPage({ theme, onToggleTheme, onAuthSuccess, onContin
               </p>
             </div>
 
-            {error && <div className="notice-banner notice-warn">{error}</div>}
+            {visibleError && <div className="notice-banner notice-warn">{visibleError}</div>}
 
             <form onSubmit={handleSubmit} className="auth-form">
               {mode === 'register' && (
@@ -184,16 +204,33 @@ export default function AuthPage({ theme, onToggleTheme, onAuthSuccess, onContin
               </label>
 
               {mode === 'register' && (
-                <label className="auth-field">
-                  <span>Primary goal</span>
-                  <select className="input" value={goal} onChange={(e) => setGoal(e.target.value)}>
-                    {GOALS.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                <>
+                  <label className="auth-field">
+                    <span>Primary goal</span>
+                    <select className="input" value={goal} onChange={(e) => setGoal(e.target.value)}>
+                      {GOALS.map((g) => (
+                        <option key={g} value={g}>
+                          {g}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="auth-field">
+                    <span>Workout location</span>
+                    <select
+                      className="input"
+                      value={workoutPlace}
+                      onChange={(e) => setWorkoutPlace(e.target.value)}
+                    >
+                      {WORKOUT_PLACES.map((place) => (
+                        <option key={place} value={place}>
+                          {place}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </>
               )}
 
               <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: 4 }} disabled={loading}>
