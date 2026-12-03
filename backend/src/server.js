@@ -4,6 +4,7 @@ const rateLimit = require('express-rate-limit')
 const env = require('./config/env')
 const { pool } = require('./config/db')
 const authRoutes = require('./routes/authRoutes')
+const aiRoutes = require('./routes/aiRoutes')
 const { logBackendError } = require('./utils/logger')
 
 const app = express()
@@ -54,6 +55,7 @@ app.get('/api/health', async (_req, res) => {
 })
 
 app.use('/api/auth', authRoutes)
+app.use('/api/ai', aiRoutes)
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API route not found.' })

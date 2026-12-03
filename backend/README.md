@@ -23,7 +23,7 @@ REST API backend for **IronFuel** (authentication, daily workouts, diet & macro 
    ```bash
    npm install
    ```
-2. Copy `.env.example` to `.env` and update `DATABASE_URL` and `JWT_SECRET`.
+2. Ensure your root `IronFuel/.env` has `DATABASE_URL` and `JWT_SECRET` set (see root `.env.example`).
 3. Generate the Prisma client & run migrations (with PostgreSQL running):
    ```bash
    npm run prisma:generate

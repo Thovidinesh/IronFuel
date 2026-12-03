@@ -69,3 +69,23 @@ export function updateProfileApi(token, { name, goal, workoutPlace }) {
     body: JSON.stringify({ name, goal, workoutPlace }),
   })
 }
+
+export function askAiCoachApi(token, payload) {
+  return request('/ai/coach', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function generateAiPlanApi(token, payload) {
+  return request('/ai/plan', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
