@@ -22,12 +22,14 @@ export default function AuthPage({
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [suggestRegister, setSuggestRegister] = useState(false)
 
   const visibleError = error || externalError
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    setSuggestRegister(false)
     if (onClearExternalError) onClearExternalError()
 
     if (mode === 'register' && name.trim().length < 2) {
@@ -54,7 +56,12 @@ export default function AuthPage({
 
       onAuthSuccess(result)
     } catch (err) {
-      setError(err.message || 'Authentication failed.')
+      if (mode === 'login' && (err.code === 'USER_NOT_FOUND' || err.status === 404)) {
+        setSuggestRegister(true)
+        setError(err.message || 'User not found. Please register to create an account.')
+      } else {
+        setError(err.message || 'Authentication failed.')
+      }
     } finally {
       setLoading(false)
     }
@@ -120,6 +127,7 @@ export default function AuthPage({
                 onClick={() => {
                   setMode('login')
                   setError('')
+                  setSuggestRegister(false)
                   if (onClearExternalError) onClearExternalError()
                 }}
               >
@@ -133,6 +141,7 @@ export default function AuthPage({
                 onClick={() => {
                   setMode('register')
                   setError('')
+                  setSuggestRegister(false)
                   if (onClearExternalError) onClearExternalError()
                 }}
               >
@@ -151,7 +160,34 @@ export default function AuthPage({
               </p>
             </div>
 
-            {visibleError && <div className="notice-banner notice-warn">{visibleError}</div>}
+            {visibleError && (
+              <div
+                className="notice-banner notice-warn"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span>{visibleError}</span>
+                {suggestRegister && mode === 'login' && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+                    onClick={() => {
+                      setMode('register')
+                      setError('')
+                      setSuggestRegister(false)
+                    }}
+                  >
+                    Register Now <ArrowRight size={13} />
+                  </button>
+                )}
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="auth-form">
               {mode === 'register' && (

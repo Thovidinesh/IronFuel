@@ -52,6 +52,19 @@ def build_user_context_block(user: dict[str, Any], context: dict[str, Any]) -> s
             f"Maintenance {bmi_info.get('tdee')} kcal"
         )
 
+    inbody_info = context.get("inbody") or {}
+    if inbody_info:
+        lines.append(
+            f"- Latest InBody Scan ({inbody_info.get('testDate') or 'recent'}): "
+            f"Score {inbody_info.get('inBodyScore')}/100, "
+            f"Weight {inbody_info.get('weightKg')} kg, "
+            f"SMM {inbody_info.get('smm')} kg, "
+            f"PBF {inbody_info.get('pbf')}%, "
+            f"Visceral Fat Level {inbody_info.get('visceralFatLevel')}, "
+            f"BMR {inbody_info.get('bmr')} kcal, "
+            f"Rec Calories {inbody_info.get('recommendedCalories')} kcal"
+        )
+
     lines.append(
         f"- Today's Training ({workout_info.get('day', 'Today')} - {workout_info.get('focus') or 'Unassigned'}): "
         f"{workout_info.get('completedCount', 0)}/{workout_info.get('totalCount', 0)} exercises completed"

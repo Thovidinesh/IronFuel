@@ -39,22 +39,59 @@ async function forwardToAiService(endpoint, payload) {
   return data
 }
 
+async function loadUserContext(userId, incomingContext = {}) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: AI_USER_SELECT,
+  })
+  if (!user) return { user: null, context: incomingContext }
+
+  let latestInBody = null
+  try {
+    latestInBody = await prisma.inBodyReport.findFirst({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        testDate: true,
+        weightKg: true,
+        smm: true,
+        pbf: true,
+        bmi: true,
+        inBodyScore: true,
+        visceralFatLevel: true,
+        fatFreeMass: true,
+        bmr: true,
+        recommendedCalories: true,
+        fatControl: true,
+        muscleControl: true,
+        waistHipRatio: true,
+      },
+    })
+  } catch {
+    // Non-fatal if InBody table has not been migrated yet
+  }
+
+  return {
+    user,
+    context: {
+      ...incomingContext,
+      ...(latestInBody ? { inbody: latestInBody } : {}),
+    },
+  }
+}
+
 async function askCoach(req, res, next) {
   try {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : ''
     const coachId = typeof req.body?.coachId === 'string' ? req.body.coachId : 'strict'
-    const context = req.body?.context && typeof req.body.context === 'object' ? req.body.context : {}
+    const rawContext = req.body?.context && typeof req.body.context === 'object' ? req.body.context : {}
     const history = Array.isArray(req.body?.history) ? req.body.history : []
 
     if (!message) {
       return res.status(400).json({ error: 'Please enter a question for your trainer.' })
     }
 
-    const user = await prisma.user.findUnique({
-      where: { id: req.user.userId },
-      select: AI_USER_SELECT,
-    })
-
+    const { user, context } = await loadUserContext(req.user.userId, rawContext)
     if (!user) {
       return res.status(404).json({ error: 'User account not found.' })
     }
@@ -77,13 +114,9 @@ async function generatePlan(req, res, next) {
   try {
     const coachId = typeof req.body?.coachId === 'string' ? req.body.coachId : 'strict'
     const focus = typeof req.body?.focus === 'string' ? req.body.focus.trim() : ''
-    const context = req.body?.context && typeof req.body.context === 'object' ? req.body.context : {}
+    const rawContext = req.body?.context && typeof req.body.context === 'object' ? req.body.context : {}
 
-    const user = await prisma.user.findUnique({
-      where: { id: req.user.userId },
-      select: AI_USER_SELECT,
-    })
-
+    const { user, context } = await loadUserContext(req.user.userId, rawContext)
     if (!user) {
       return res.status(404).json({ error: 'User account not found.' })
     }

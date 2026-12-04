@@ -1,10 +1,12 @@
 import logging
 from typing import Any
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from .config import settings
 from .prompts import build_system_prompt, build_user_context_block
 from .gemini_client import call_gemini
+from .inbody_ocr import parse_inbody_image
+from .logger import log_ai_error
 
 logging.basicConfig(
     level=logging.INFO,
@@ -34,6 +36,11 @@ class PlanRequest(BaseModel):
     context: dict[str, Any] = Field(default_factory=dict)
 
 
+class InBodyOcrRequest(BaseModel):
+    image_base64: str = Field(..., min_length=20)
+    file_name: str = "inbody.jpg"
+
+
 @app.get("/health")
 def health():
     api_key = settings.gemini_api_key
@@ -53,44 +60,67 @@ def health():
 
 @app.post("/ai/coach")
 async def ai_coach(payload: CoachRequest):
-    system_prompt = build_system_prompt(payload.coach_id)
-    context_block = build_user_context_block(payload.user, payload.context)
-    full_user_prompt = f"{context_block}\n\nUser Question:\n{payload.message.strip()}"
+    try:
+        system_prompt = build_system_prompt(payload.coach_id)
+        context_block = build_user_context_block(payload.user, payload.context)
+        full_user_prompt = f"{context_block}\n\nUser Question:\n{payload.message.strip()}"
 
-    result = await call_gemini(
-        system_prompt=system_prompt,
-        user_message=full_user_prompt,
-        history=[h.model_dump() for h in payload.history],
-    )
-    return {
-        "reply": result["reply"],
-        "coach_id": payload.coach_id,
-        "model": result["model"],
-    }
+        result = await call_gemini(
+            system_prompt=system_prompt,
+            user_message=full_user_prompt,
+            history=[h.model_dump() for h in payload.history],
+        )
+        return {
+            "reply": result["reply"],
+            "coach_id": payload.coach_id,
+            "model": result["model"],
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log_ai_error("endpoint.ai_coach", exc)
+        raise HTTPException(status_code=500, detail="AI coach request failed.") from exc
 
 
 @app.post("/ai/plan")
 async def ai_daily_plan(payload: PlanRequest):
-    system_prompt = build_system_prompt(payload.coach_id)
-    context_block = build_user_context_block(payload.user, payload.context)
-    requested_focus = payload.focus.strip() or "balanced daily session"
+    try:
+        system_prompt = build_system_prompt(payload.coach_id)
+        context_block = build_user_context_block(payload.user, payload.context)
+        requested_focus = payload.focus.strip() or "balanced daily session"
 
-    prompt = (
-        f"{context_block}\n\n"
-        f"Create a practical, concise plan for today focused on '{requested_focus}'.\n"
-        "Include:\n"
-        "1) 4-5 specific exercises (sets x reps) suited strictly to their Workout Location.\n"
-        "2) 1 next high-protein meal recommendation that fits their remaining calorie/protein targets.\n"
-        "3) One closing coaching line in your trainer voice."
-    )
+        prompt = (
+            f"{context_block}\n\n"
+            f"Create a practical, concise plan for today focused on '{requested_focus}'.\n"
+            "Include:\n"
+            "1) 4-5 specific exercises (sets x reps) suited strictly to their Workout Location.\n"
+            "2) 1 next high-protein meal recommendation that fits their remaining calorie/protein targets.\n"
+            "3) One closing coaching line in your trainer voice."
+        )
 
-    result = await call_gemini(
-        system_prompt=system_prompt,
-        user_message=prompt,
-        temperature=0.65,
-    )
-    return {
-        "plan": result["reply"],
-        "coach_id": payload.coach_id,
-        "model": result["model"],
-    }
+        result = await call_gemini(
+            system_prompt=system_prompt,
+            user_message=prompt,
+            temperature=0.65,
+        )
+        return {
+            "plan": result["reply"],
+            "coach_id": payload.coach_id,
+            "model": result["model"],
+        }
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log_ai_error("endpoint.ai_plan", exc)
+        raise HTTPException(status_code=500, detail="AI plan generation failed.") from exc
+
+
+@app.post("/ocr/inbody")
+def ocr_inbody(payload: InBodyOcrRequest):
+    try:
+        return parse_inbody_image(payload.image_base64)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        log_ai_error("endpoint.ocr_inbody", exc, {"file_name": payload.file_name})
+        raise HTTPException(status_code=500, detail="InBody OCR extraction failed.") from exc
