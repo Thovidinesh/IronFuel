@@ -761,9 +761,6 @@ export default function InBodySection({
                     })}
                   </div>
 
-                  {renderSegRow('Segmental Lean', 'lean', FIELD_GROUPS[4].fields)}
-                  {renderSegRow('Segmental Fat', 'fat', FIELD_GROUPS[5].fields)}
-
                   {(rep.targetWeight != null ||
                     rep.weightControl != null ||
                     rep.fatControl != null ||

@@ -134,6 +134,27 @@ export default function App() {
   }, [activeTab, authToken, guestMode])
 
   useEffect(() => {
+    if (!authToken) return undefined
+    const refreshReports = () => {
+      if (document.visibilityState && document.visibilityState !== 'visible') return
+      listInBodyReportsApi(authToken)
+        .then((repData) => {
+          setInBodyReports(repData?.reports || [])
+        })
+        .catch(() => {})
+    }
+    if (activeTab === 'bmi') {
+      refreshReports()
+    }
+    window.addEventListener('focus', refreshReports)
+    document.addEventListener('visibilitychange', refreshReports)
+    return () => {
+      window.removeEventListener('focus', refreshReports)
+      document.removeEventListener('visibilitychange', refreshReports)
+    }
+  }, [authToken, activeTab])
+
+  useEffect(() => {
     const handlePopState = () => {
       const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/'
       const nextTab = PATH_TO_TAB[cleanPath]
@@ -542,7 +563,7 @@ export default function App() {
                   setInBodyReports((prev) => [newReport, ...prev])
                 }
                 onInBodyDeleted={(deletedId) =>
-                  setInBodyReports((prev) => prev.filter((r) => r.id !== deletedId))
+                  setInBodyReports((prev) => prev.filter((r) => String(r.id) !== String(deletedId)))
                 }
                 onSyncFromInBody={(report) => syncBodyStatsFromInBody(report)}
               />
