@@ -1,6 +1,7 @@
 import { Scale, Activity, Check, Flame, Target } from 'lucide-react'
 import { COACHES } from '../data/coaches'
 import { ACTIVITY_LEVELS, calculateBmiMetrics } from '../data/bmi'
+import BodyCompositionDiagram from './BodyCompositionDiagram'
 import InBodySection from './InBodySection'
 
 export default function BmiPanel({
@@ -172,29 +173,14 @@ export default function BmiPanel({
                 <option value="female">Female</option>
               </select>
             </label>
-
-            <label style={{ fontSize: '0.78rem', color: 'var(--text-muted)', gridColumn: '1 / -1' }}>
-              Weekly training activity
-              <select
-                className="input"
-                value={bodyStats.activity || 'moderate'}
-                onChange={(e) => onUpdateBodyStats({ ...bodyStats, activity: e.target.value })}
-              >
-                {ACTIVITY_LEVELS.map((lvl) => (
-                  <option key={lvl.id} value={lvl.id}>
-                    {lvl.label}
-                  </option>
-                ))}
-              </select>
-            </label>
           </div>
         </div>
 
-        <div className="card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 16 }}>
+        <div className="card" style={{alignSelf: 'start'}}>
           <div>
             <div className="card-header">
               <span className="card-title">
-                <Activity size={18} color="var(--blue-bright)" /> BMI Range &amp; Trainer Take
+                <Activity size={18} color="var(--blue-bright)" /> BMI Range
               </span>
               <span className="stat-sub">BMR: {metrics.hasStats ? `${metrics.bmr} kcal` : '—'}</span>
             </div>
@@ -216,49 +202,11 @@ export default function BmiPanel({
                 <span>30+</span>
               </div>
             </div>
-
-            <div className="coach-take-box">
-              <img src={activeCoach.avatar} alt={activeCoach.name} className="coach-chip-avatar" />
-              <div>
-                <div style={{ fontSize: '0.84rem', fontWeight: 700, marginBottom: 3 }}>
-                  {activeCoach.name}&apos;s Note
-                </div>
-                <p className="stat-sub" style={{ color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                  {getCoachBmiTake()}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', paddingTop: 12, borderTop: '1px solid var(--border)' }}>
-            <div className="stat-sub" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Flame size={15} color="var(--orange)" /> Sync TDEE &amp; protein into your Diet tab
-            </div>
-            <button
-              type="button"
-              className={`btn ${targetsAlreadyApplied ? 'btn-ghost' : 'btn-primary'}`}
-              disabled={!metrics.hasStats}
-              onClick={() =>
-                onApplyGoals({
-                  ...goals,
-                  calories: metrics.tdee,
-                  protein: metrics.recommendedProtein,
-                })
-              }
-            >
-              {targetsAlreadyApplied ? (
-                <>
-                  <Check size={15} /> Targets Synced
-                </>
-              ) : (
-                <>
-                  <Target size={15} /> Apply to Diet Targets
-                </>
-              )}
-            </button>
           </div>
         </div>
       </div>
+
+      <BodyCompositionDiagram bodyStats={bodyStats} reports={inBodyReports} />
 
       <InBodySection
         authToken={authToken}

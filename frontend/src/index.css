@@ -2299,3 +2299,319 @@ input[type='number'] {
   font-size: 0.8rem;
   color: var(--text-secondary);
 }
+
+/* 3D Body Composition Visualizer */
+.body3d-card {
+  margin-top: 20px;
+}
+
+.body3d-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.body3d-seg-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border);
+}
+
+.body3d-toggle-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.body3d-toggle-btn.active {
+  background: var(--orange);
+  color: #ffffff;
+}
+
+.body3d-report-select {
+  margin-top: 0;
+  width: auto;
+  min-width: 175px;
+  padding: 6px 10px;
+  font-size: 0.8rem;
+}
+
+.body3d-stage-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: minmax(300px, 1.05fr) minmax(280px, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+@media (max-width: 900px) {
+  .body3d-stage-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.body3d-canvas-wrap,
+.body2d-canvas-wrap {
+  position: relative;
+  min-height: 440px;
+  border-radius: 16px;
+  background: radial-gradient(circle at 50% 42%, rgba(92, 134, 186, 0.14), var(--bg-card-soft) 72%);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  padding-bottom: 10px;
+}
+
+.body2d-svg {
+  width: 100%;
+  max-width: 340px;
+  height: 390px;
+  display: block;
+}
+
+.body2d-interactive-part {
+  cursor: pointer;
+  transition: filter 0.16s ease, opacity 0.16s ease;
+}
+
+.body2d-interactive-part:hover {
+  filter: brightness(1.12);
+}
+
+.body2d-svg-caption {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 0 12px;
+}
+
+.body3d-canvas {
+  width: 100%;
+  height: 360px;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+}
+
+.body3d-canvas:active {
+  cursor: grabbing;
+}
+
+.body3d-layer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 12px 0;
+  flex-wrap: wrap;
+}
+
+.body3d-layer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.body3d-layer-pill.active {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+  color: var(--orange);
+}
+
+.body3d-bottom-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 10px;
+  flex-wrap: wrap;
+}
+
+.body3d-view-presets,
+.body3d-zoom-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.body3d-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.body3d-mini-btn.active,
+.body3d-mini-btn:hover {
+  border-color: var(--blue-bright);
+  color: var(--text);
+}
+
+.body3d-telemetry {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.body3d-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.body3d-summary-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.body3d-summary-box span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.body3d-summary-box strong {
+  font-size: 0.96rem;
+  font-weight: 800;
+}
+
+.body3d-inspector {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.body3d-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.body3d-inspector-cards {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.body3d-tissue-card {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.body3d-tissue-val {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.body3d-parts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.body3d-part-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.body3d-part-row.active,
+.body3d-part-row:hover {
+  border-color: var(--orange);
+  background: var(--orange-soft);
+}
+
+.body3d-part-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.body3d-part-metrics {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+}
+
+.body3d-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-top: 4px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+.body3d-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.body3d-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
