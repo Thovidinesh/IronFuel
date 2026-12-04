@@ -82,12 +82,15 @@ async function login(req, res, next) {
 
     const userRecord = await prisma.user.findUnique({ where: { email } })
     if (!userRecord) {
-      return res.status(401).json({ error: 'Invalid email or password.' })
+      return res.status(404).json({
+        error: 'User not found. Please register to create an account.',
+        code: 'USER_NOT_FOUND',
+      })
     }
 
     const isPasswordValid = await bcrypt.compare(password, userRecord.passwordHash)
     if (!isPasswordValid) {
-      return res.status(401).json({ error: 'Invalid email or password.' })
+      return res.status(401).json({ error: 'Incorrect password. Please try again.' })
     }
 
     const user = {

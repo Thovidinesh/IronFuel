@@ -8,7 +8,7 @@ import {
 } from './data/initialData'
 import { EMPTY_BODY_STATS, calculateBmiMetrics, hasValidBodyStats } from './data/bmi'
 import { useLocalStorage } from './hooks/useLocalStorage'
-import { fetchCurrentUser } from './services/api'
+import { fetchCurrentUser, listInBodyReportsApi } from './services/api'
 import AuthPage from './components/AuthPage'
 import ProfileMenu from './components/ProfileMenu'
 import BmiOnboardingModal from './components/BmiOnboardingModal'
@@ -69,6 +69,7 @@ export default function App() {
   const [guestMode, setGuestMode] = useLocalStorage('ironfuel_guest_v1', false)
   const [authUser, setAuthUser] = useState(null)
   const [authError, setAuthError] = useState('')
+  const [inBodyReports, setInBodyReports] = useState([])
 
   const [selectedCoachId, setSelectedCoachId] = useLocalStorage('ironfuel_coach_v1', 'strict')
   const [userProfile, setUserProfile] = useLocalStorage('ironfuel_profile_v1', DEFAULT_PROFILE)
@@ -95,6 +96,24 @@ export default function App() {
       ...prev,
       [userStorageKey]: nextStats,
     }))
+  }
+
+  const syncBodyStatsFromInBody = (report, targetEmail) => {
+    if (!report) return
+    const key = targetEmail || userStorageKey
+    setBodyStatsByUser((prev) => {
+      const current = prev[key] || EMPTY_BODY_STATS
+      return {
+        ...prev,
+        [key]: {
+          ...current,
+          ...(report.heightCm ? { heightCm: report.heightCm } : {}),
+          ...(report.weightKg ? { weightKg: report.weightKg } : {}),
+          ...(report.age ? { age: report.age } : {}),
+          ...(report.gender ? { gender: report.gender.toLowerCase() === 'female' ? 'female' : 'male' } : {}),
+        },
+      }
+    })
   }
 
   useEffect(() => {
@@ -138,10 +157,27 @@ export default function App() {
           workoutPlace: data.user.workoutPlace || 'Going to Gym',
         })
         const key = data.user.email
-        const { bodyStatsByUser: savedMap, bmiPromptedByUser: promptedMap } = bmiCheckRef.current
-        if (!hasValidBodyStats(savedMap[key]) && !promptedMap[key]) {
-          setShowBmiModal(true)
-        }
+        listInBodyReportsApi(authToken)
+          .then((repData) => {
+            if (cancelled) return
+            const list = repData?.reports || []
+            setInBodyReports(list)
+            if (list.length > 0 && !hasValidBodyStats(bmiCheckRef.current.bodyStatsByUser[key])) {
+              syncBodyStatsFromInBody(list[0], key)
+              return
+            }
+            const { bodyStatsByUser: savedMap, bmiPromptedByUser: promptedMap } = bmiCheckRef.current
+            if (list.length === 0 && !hasValidBodyStats(savedMap[key]) && !promptedMap[key]) {
+              setShowBmiModal(true)
+            }
+          })
+          .catch(() => {
+            if (cancelled) return
+            const { bodyStatsByUser: savedMap, bmiPromptedByUser: promptedMap } = bmiCheckRef.current
+            if (!hasValidBodyStats(savedMap[key]) && !promptedMap[key]) {
+              setShowBmiModal(true)
+            }
+          })
       })
       .catch((err) => {
         if (!cancelled) {
@@ -181,16 +217,12 @@ export default function App() {
       fat: user.fatGoal || prev.fat,
     }))
     setActiveTab('overview')
-
-    const existingBody = bodyStatsByUser[user.email]
-    if (!hasValidBodyStats(existingBody)) {
-      setShowBmiModal(true)
-    }
   }
 
   const handleSignOut = () => {
     setAuthToken('')
     setAuthUser(null)
+    setInBodyReports([])
     setGuestMode(false)
     setShowBmiModal(false)
     setActiveTab('overview')
@@ -504,6 +536,15 @@ export default function App() {
                 goals={goals}
                 onApplyGoals={setGoals}
                 onOpenBmiModal={() => setShowBmiModal(true)}
+                authToken={authToken}
+                inBodyReports={inBodyReports}
+                onInBodySaved={(newReport) =>
+                  setInBodyReports((prev) => [newReport, ...prev])
+                }
+                onInBodyDeleted={(deletedId) =>
+                  setInBodyReports((prev) => prev.filter((r) => r.id !== deletedId))
+                }
+                onSyncFromInBody={(report) => syncBodyStatsFromInBody(report)}
               />
             )}
           </main>

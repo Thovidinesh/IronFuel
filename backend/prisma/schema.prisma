@@ -7,28 +7,78 @@ datasource db {
 }
 
 model User {
-  id           Int               @id @default(autoincrement())
-  name         String
-  email        String            @unique
-  passwordHash String
-  goal         String            @default("Lean Strength")
-  workoutPlace String            @default("Going to Gym")
-  calorieGoal  Int               @default(2400)
-  proteinGoal  Int               @default(180)
-  carbsGoal    Int               @default(250)
-  fatGoal      Int               @default(75)
-  createdAt    DateTime          @default(now())
-  updatedAt    DateTime          @updatedAt
-  workouts     WorkoutExercise[]
-  meals        Meal[]
+  id            Int            @id @default(autoincrement())
+  name          String
+  email         String         @unique
+  passwordHash  String
+  goal          String         @default("Lean Strength")
+  workoutPlace  String         @default("Going to Gym")
+  calorieGoal   Int            @default(2400)
+  proteinGoal   Int            @default(180)
+  carbsGoal     Int            @default(250)
+  fatGoal       Int            @default(75)
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+  inBodyReports    InBodyReport[]
+  workoutExercises WorkoutExercise[]
+  meals            Meal[]
+
+  @@map("users")
+}
+
+model InBodyReport {
+  id                  Int      @id @default(autoincrement())
+  testDate            String?
+  deviceModel         String?
+  heightCm            Float?
+  weightKg            Float?
+  age                 Int?
+  gender              String?
+  totalBodyWater      Float?
+  proteinMass         Float?
+  minerals            Float?
+  bodyFatMass         Float?
+  smm                 Float?
+  bmi                 Float?
+  pbf                 Float?
+  inBodyScore         Int?
+  targetWeight        Float?
+  weightControl       Float?
+  fatControl          Float?
+  muscleControl       Float?
+  waistHipRatio       Float?
+  visceralFatLevel    Int?
+  fatFreeMass         Float?
+  bmr                 Int?
+  obesityDegree       Float?
+  smi                 Float?
+  recommendedCalories Int?
+  leanLeftArm         Float?
+  leanRightArm        Float?
+  leanTrunk           Float?
+  leanLeftLeg         Float?
+  leanRightLeg        Float?
+  fatLeftArm          Float?
+  fatRightArm         Float?
+  fatTrunk            Float?
+  fatLeftLeg          Float?
+  fatRightLeg         Float?
+  rawExtractedJson    Json?
+  source              String   @default("inbody_ocr")
+  createdAt           DateTime @default(now())
+  userId              Int
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("inbody_reports")
 }
 
 model WorkoutExercise {
   id        Int      @id @default(autoincrement())
-  day       String
-  focus     String?
+  dayOfWeek String
+  focus     String   @default("")
   name      String
-  muscle    String
+  muscle    String   @default("Other")
   sets      Int      @default(3)
   reps      String   @default("10-12")
   weight    Float    @default(0)
@@ -36,17 +86,24 @@ model WorkoutExercise {
   createdAt DateTime @default(now())
   userId    Int
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("workout_exercises")
 }
 
 model Meal {
-  id        Int      @id @default(autoincrement())
-  name      String
-  category  String
-  calories  Int
-  protein   Int      @default(0)
-  carbs     Int      @default(0)
-  fat       Int      @default(0)
-  loggedAt  DateTime @default(now())
-  userId    Int
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id         Int      @id @default(autoincrement())
+  name       String
+  category   String   @default("Breakfast")
+  calories   Int      @default(0)
+  protein    Int      @default(0)
+  carbs      Int      @default(0)
+  fat        Int      @default(0)
+  loggedDate DateTime @default(now())
+  createdAt  DateTime @default(now())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("meals")
 }

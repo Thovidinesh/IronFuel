@@ -1,6 +1,7 @@
 import { Scale, Activity, Check, Flame, Target } from 'lucide-react'
 import { COACHES } from '../data/coaches'
 import { ACTIVITY_LEVELS, calculateBmiMetrics } from '../data/bmi'
+import InBodySection from './InBodySection'
 
 export default function BmiPanel({
   bodyStats,
@@ -9,6 +10,11 @@ export default function BmiPanel({
   goals,
   onApplyGoals,
   onOpenBmiModal,
+  authToken,
+  inBodyReports,
+  onInBodySaved,
+  onInBodyDeleted,
+  onSyncFromInBody,
 }) {
   const metrics = calculateBmiMetrics(bodyStats)
   const activeCoach = COACHES.find((c) => c.id === selectedCoachId) || COACHES[0]
@@ -99,17 +105,19 @@ export default function BmiPanel({
               Height (cm)
               <input
                 className="input"
-                type="number"
-                min="100"
-                max="250"
+                type="text"
+                inputMode="decimal"
                 placeholder="e.g., 175"
                 value={bodyStats.heightCm ?? ''}
-                onChange={(e) =>
-                  onUpdateBodyStats({
-                    ...bodyStats,
-                    heightCm: e.target.value === '' ? '' : Number(e.target.value),
-                  })
-                }
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                    onUpdateBodyStats({
+                      ...bodyStats,
+                      heightCm: val === '' ? '' : val.endsWith('.') ? val : Number(val),
+                    })
+                  }
+                }}
               />
             </label>
 
@@ -117,18 +125,19 @@ export default function BmiPanel({
               Weight (kg)
               <input
                 className="input"
-                type="number"
-                min="30"
-                max="300"
-                step="0.5"
+                type="text"
+                inputMode="decimal"
                 placeholder="e.g., 72"
                 value={bodyStats.weightKg ?? ''}
-                onChange={(e) =>
-                  onUpdateBodyStats({
-                    ...bodyStats,
-                    weightKg: e.target.value === '' ? '' : Number(e.target.value),
-                  })
-                }
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                    onUpdateBodyStats({
+                      ...bodyStats,
+                      weightKg: val === '' ? '' : val.endsWith('.') ? val : Number(val),
+                    })
+                  }
+                }}
               />
             </label>
 
@@ -136,17 +145,19 @@ export default function BmiPanel({
               Age (years)
               <input
                 className="input"
-                type="number"
-                min="12"
-                max="100"
+                type="text"
+                inputMode="numeric"
                 placeholder="e.g., 25"
                 value={bodyStats.age ?? ''}
-                onChange={(e) =>
-                  onUpdateBodyStats({
-                    ...bodyStats,
-                    age: e.target.value === '' ? '' : Number(e.target.value),
-                  })
-                }
+                onChange={(e) => {
+                  const val = e.target.value
+                  if (val === '' || /^\d*$/.test(val)) {
+                    onUpdateBodyStats({
+                      ...bodyStats,
+                      age: val === '' ? '' : Number(val),
+                    })
+                  }
+                }}
               />
             </label>
 
@@ -248,6 +259,14 @@ export default function BmiPanel({
           </div>
         </div>
       </div>
+
+      <InBodySection
+        authToken={authToken}
+        reports={inBodyReports}
+        onReportSaved={onInBodySaved}
+        onReportDeleted={onInBodyDeleted}
+        onSyncFromReport={onSyncFromInBody}
+      />
     </div>
   )
 }

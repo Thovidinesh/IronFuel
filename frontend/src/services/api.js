@@ -33,6 +33,7 @@ async function request(path, options = {}) {
 
     const err = new Error(friendlyMessage)
     err.status = response.status
+    err.code = data.code || null
     throw err
   }
   return data
@@ -87,5 +88,42 @@ export function generateAiPlanApi(token, payload) {
       Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(payload),
+  })
+}
+
+export function extractInBodyApi(token, { imageBase64, fileName }) {
+  return request('/inbody/extract', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ imageBase64, fileName }),
+  })
+}
+
+export function saveInBodyReportApi(token, report) {
+  return request('/inbody', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(report),
+  })
+}
+
+export function listInBodyReportsApi(token) {
+  return request('/inbody', {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+  })
+}
+
+export function deleteInBodyReportApi(token, id) {
+  return request(`/inbody/${id}`, {
+    method: 'DELETE',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
   })
 }
