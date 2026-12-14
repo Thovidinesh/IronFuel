@@ -8,7 +8,17 @@ import {
 } from './data/initialData'
 import { EMPTY_BODY_STATS, calculateBmiMetrics, hasValidBodyStats } from './data/bmi'
 import { useLocalStorage } from './hooks/useLocalStorage'
-import { fetchCurrentUser, listInBodyReportsApi } from './services/api'
+import {
+  fetchCurrentUser,
+  generateWorkoutAndDietApi,
+  listInBodyReportsApi,
+} from './services/api'
+import {
+  MAX_CHEAT_DAYS_PER_WEEK,
+  computeScanDelta,
+  countRecentCheatDays,
+  getLocalDateKey,
+} from './utils/streakAndDelta'
 import AuthPage from './components/AuthPage'
 import ProfileMenu from './components/ProfileMenu'
 import BmiOnboardingModal from './components/BmiOnboardingModal'
@@ -70,6 +80,18 @@ export default function App() {
   const [authUser, setAuthUser] = useState(null)
   const [authError, setAuthError] = useState('')
   const [inBodyReports, setInBodyReports] = useState([])
+  const [aiGeneratedPlan, setAiGeneratedPlan] = useState(null)
+  const [aiPreferences, setAiPreferences] = useState({
+    dietStyle: 'High-Protein Balanced',
+    budget: 'Balanced / Standard',
+    trainingDays: '5',
+    note: '',
+  })
+  const [autoApplyAiOnUpload, setAutoApplyAiOnUpload] = useState(true)
+  const [autoUpdatingPlan, setAutoUpdatingPlan] = useState(false)
+  const [autoPlanNotice, setAutoPlanNotice] = useState('')
+  const [streakByUser, setStreakByUser] = useLocalStorage('ironfuel_streak_v1', {})
+  const [streakNotice, setStreakNotice] = useState('')
 
   const [selectedCoachId, setSelectedCoachId] = useLocalStorage('ironfuel_coach_v1', 'strict')
   const [userProfile, setUserProfile] = useLocalStorage('ironfuel_profile_v1', DEFAULT_PROFILE)
@@ -85,6 +107,7 @@ export default function App() {
 
   const userStorageKey = authUser?.email || (guestMode ? 'demo' : 'default')
   const bodyStats = bodyStatsByUser[userStorageKey] || EMPTY_BODY_STATS
+  const streakMap = streakByUser[userStorageKey] || {}
   const bmiCheckRef = useRef({ bodyStatsByUser, bmiPromptedByUser })
 
   useEffect(() => {
@@ -282,16 +305,61 @@ export default function App() {
     }))
   }
 
+  const handleSetStreakDay = (dateKey, nextStatus) => {
+    setStreakNotice('')
+    const currentStatus = streakMap[dateKey] || 'pending'
+    const resolvedStatus = currentStatus === nextStatus ? 'pending' : nextStatus
+
+    if (resolvedStatus === 'cheat') {
+      const recentCheats = countRecentCheatDays(streakMap)
+      if (currentStatus !== 'cheat' && recentCheats >= MAX_CHEAT_DAYS_PER_WEEK) {
+        setStreakNotice(
+          `You already used ${MAX_CHEAT_DAYS_PER_WEEK} cheat days in the last 7 days. Stay on track to protect your streak!`,
+        )
+        return
+      }
+    }
+
+    setStreakByUser((prev) => {
+      const userMap = { ...(prev[userStorageKey] || {}) }
+      if (resolvedStatus === 'pending') {
+        delete userMap[dateKey]
+      } else {
+        userMap[dateKey] = resolvedStatus
+      }
+      return { ...prev, [userStorageKey]: userMap }
+    })
+  }
+
   const handleToggleExercise = (day, exerciseId) => {
-    setWorkoutSplit((prev) => ({
-      ...prev,
-      [day]: {
-        ...prev[day],
-        exercises: prev[day].exercises.map((ex) =>
-          ex.id === exerciseId ? { ...ex, completed: !ex.completed } : ex
-        ),
-      },
-    }))
+    setWorkoutSplit((prev) => {
+      const updatedExercises = prev[day].exercises.map((ex) =>
+        ex.id === exerciseId ? { ...ex, completed: !ex.completed } : ex
+      )
+      if (
+        day === selectedDay &&
+        updatedExercises.length > 0 &&
+        updatedExercises.every((ex) => ex.completed)
+      ) {
+        const todayKey = getLocalDateKey(0)
+        if (!streakMap[todayKey]) {
+          setStreakByUser((prevStreak) => ({
+            ...prevStreak,
+            [userStorageKey]: {
+              ...(prevStreak[userStorageKey] || {}),
+              [todayKey]: 'completed',
+            },
+          }))
+        }
+      }
+      return {
+        ...prev,
+        [day]: {
+          ...prev[day],
+          exercises: updatedExercises,
+        },
+      }
+    })
   }
 
   const handleAddExercise = (day, exercise) => {
@@ -334,6 +402,129 @@ export default function App() {
 
   const handleToggleWater = (targetCount) => {
     setWaterGlasses((prev) => (prev === targetCount ? Math.max(0, targetCount - 1) : targetCount))
+  }
+
+  const handleApplyAiWorkoutPlan = (workoutPlan) => {
+    const schedule = workoutPlan?.weeklySchedule
+    if (!Array.isArray(schedule) || schedule.length === 0) return
+
+    const baseTs = Date.now()
+    const nextSplit = DAYS_OF_WEEK.reduce((acc, dayName) => {
+      const found = schedule.find((d) => d.day === dayName)
+      acc[dayName] = {
+        focus: found?.focus || 'Rest & Recovery',
+        exercises: Array.isArray(found?.exercises)
+          ? found.exercises.map((ex, idx) => ({
+              id: `ai-${dayName.toLowerCase()}-${idx}-${baseTs}`,
+              name: ex.name,
+              muscle: ex.muscle || 'Core',
+              sets: Number(ex.sets) || 3,
+              reps: String(ex.reps || '10-12'),
+              weight: Number(ex.weightKg) || 0,
+              completed: false,
+            }))
+          : [],
+      }
+      return acc
+    }, {})
+    setWorkoutSplit(nextSplit)
+  }
+
+  const handleApplyAiDietPlan = (dietPlan) => {
+    if (!dietPlan) return
+    const targets = dietPlan.dailyTargets || {}
+    setGoals((prev) => ({
+      ...prev,
+      calories: Number(targets.calories) || prev.calories,
+      protein: Number(targets.protein) || prev.protein,
+      carbs: Number(targets.carbs) || prev.carbs,
+      fat: Number(targets.fat) || prev.fat,
+      waterGoal: Number(targets.waterGlasses) || prev.waterGoal,
+    }))
+
+    if (Array.isArray(dietPlan.meals) && dietPlan.meals.length > 0) {
+      const baseTs = Date.now()
+      setMeals(
+        dietPlan.meals.map((m, idx) => ({
+          id: `ai-meal-${idx}-${baseTs}`,
+          name: m.name,
+          category: m.category || 'Snacks',
+          calories: Number(m.calories) || 0,
+          protein: Number(m.protein) || 0,
+          carbs: Number(m.carbs) || 0,
+          fat: Number(m.fat) || 0,
+        })),
+      )
+    }
+  }
+
+  const handleInBodySavedWithAdaptation = async (newReport) => {
+    const previousReport = inBodyReports[0] || null
+    setInBodyReports((prev) => [newReport, ...prev])
+
+    if (!authToken) return
+
+    const syncedStats = {
+      ...bodyStats,
+      ...(newReport.heightCm ? { heightCm: newReport.heightCm } : {}),
+      ...(newReport.weightKg ? { weightKg: newReport.weightKg } : {}),
+      ...(newReport.age ? { age: newReport.age } : {}),
+      ...(newReport.gender
+        ? { gender: newReport.gender.toLowerCase() === 'female' ? 'female' : 'male' }
+        : {}),
+    }
+    const updatedBmi = calculateBmiMetrics(syncedStats)
+    const delta = computeScanDelta(newReport, previousReport)
+
+    setAutoUpdatingPlan(true)
+    setAutoPlanNotice(
+      previousReport
+        ? 'Comparing your new scan vs previous report and adapting your Workout & Diet plans...'
+        : 'Generating your personalized AI Workout & Diet plans from your new scan...',
+    )
+
+    try {
+      const data = await generateWorkoutAndDietApi(authToken, {
+        coachId: selectedCoachId || 'strict',
+        context: {
+          bmi: updatedBmi.hasStats ? { ...updatedBmi, activity: syncedStats.activity || 'moderate' } : null,
+          inbody: newReport,
+          ...(delta
+            ? {
+                progressDelta: {
+                  previousDate: delta.previousDate,
+                  latestDate: delta.latestDate,
+                  ...Object.fromEntries(delta.items.map((item) => [item.key, item.formattedDiff])),
+                },
+              }
+            : {}),
+          profile: userProfile,
+        },
+        preferences: {
+          dietStyle: aiPreferences.dietStyle,
+          budget: aiPreferences.budget,
+          trainingDays: Number(aiPreferences.trainingDays) || 5,
+          note: aiPreferences.note.trim(),
+        },
+      })
+
+      setAiGeneratedPlan(data)
+      if (autoApplyAiOnUpload) {
+        if (data?.workoutPlan) handleApplyAiWorkoutPlan(data.workoutPlan)
+        if (data?.dietPlan) handleApplyAiDietPlan(data.dietPlan)
+      }
+      setAutoPlanNotice(
+        previousReport
+          ? 'Workout & Diet plans updated automatically based on your progress vs previous report!'
+          : 'AI Workout & Diet plans generated and applied from your uploaded InBody report!',
+      )
+    } catch {
+      setAutoPlanNotice(
+        'InBody report saved. Click "Generate Workout & Diet Plan" below to refresh your plans.',
+      )
+    } finally {
+      setAutoUpdatingPlan(false)
+    }
   }
 
   const handleResetDefaults = () => {
@@ -486,6 +677,9 @@ export default function App() {
                 dailySteps={dailySteps}
                 userProfile={userProfile}
                 bodyStats={bodyStats}
+                streakMap={streakMap}
+                streakNotice={streakNotice}
+                onSetStreakDay={handleSetStreakDay}
                 onUpdateSteps={setDailySteps}
                 onToggleWater={handleToggleWater}
                 onNavigate={setActiveTab}
@@ -502,6 +696,9 @@ export default function App() {
                 onAddExercise={handleAddExercise}
                 onDeleteExercise={handleDeleteExercise}
                 onResetDayWorkouts={handleResetDayWorkouts}
+                aiWorkoutPlan={aiGeneratedPlan?.workoutPlan || null}
+                onApplyAiWorkoutPlan={handleApplyAiWorkoutPlan}
+                onOpenAiGenerator={() => setActiveTab('bmi')}
               />
             )}
 
@@ -514,6 +711,12 @@ export default function App() {
                 onDeleteMeal={handleDeleteMeal}
                 onUpdateGoals={setGoals}
                 onToggleWater={handleToggleWater}
+                aiDietPlan={aiGeneratedPlan?.dietPlan || null}
+                onApplyAiDietPlan={handleApplyAiDietPlan}
+                onOpenAiGenerator={() => setActiveTab('bmi')}
+                streakMap={streakMap}
+                onSetStreakDay={handleSetStreakDay}
+                streakNotice={streakNotice}
               />
             )}
 
@@ -559,13 +762,23 @@ export default function App() {
                 onOpenBmiModal={() => setShowBmiModal(true)}
                 authToken={authToken}
                 inBodyReports={inBodyReports}
-                onInBodySaved={(newReport) =>
-                  setInBodyReports((prev) => [newReport, ...prev])
-                }
+                onInBodySaved={handleInBodySavedWithAdaptation}
                 onInBodyDeleted={(deletedId) =>
                   setInBodyReports((prev) => prev.filter((r) => String(r.id) !== String(deletedId)))
                 }
                 onSyncFromInBody={(report) => syncBodyStatsFromInBody(report)}
+                userProfile={userProfile}
+                aiGeneratedPlan={aiGeneratedPlan}
+                onAiPlanGenerated={setAiGeneratedPlan}
+                aiPreferences={aiPreferences}
+                onAiPreferencesChange={setAiPreferences}
+                autoApplyAiOnUpload={autoApplyAiOnUpload}
+                onToggleAutoApplyAiOnUpload={setAutoApplyAiOnUpload}
+                autoUpdatingPlan={autoUpdatingPlan}
+                autoPlanNotice={autoPlanNotice}
+                onApplyAiWorkoutPlan={handleApplyAiWorkoutPlan}
+                onApplyAiDietPlan={handleApplyAiDietPlan}
+                onNavigateTab={setActiveTab}
               />
             )}
           </main>

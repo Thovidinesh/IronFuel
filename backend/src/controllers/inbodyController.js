@@ -33,13 +33,22 @@ const FLOAT_FIELDS = [
 
 const INT_FIELDS = ['age', 'inBodyScore', 'visceralFatLevel', 'bmr', 'recommendedCalories']
 
+function cleanSafeLabel(value, maxLen = 60) {
+  if (typeof value !== 'string') return null
+  const cleaned = value
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF\x00-\x1F\x7F]/g, '')
+    .replace(/<\/?[^>]+(>|$)/g, '')
+    .trim()
+  if (!cleaned) return null
+  return cleaned.slice(0, maxLen)
+}
+
 function sanitizeReportPayload(body = {}) {
   const data = {
-    testDate: typeof body.testDate === 'string' && body.testDate.trim() ? body.testDate.trim() : null,
-    deviceModel:
-      typeof body.deviceModel === 'string' && body.deviceModel.trim() ? body.deviceModel.trim() : null,
-    gender: typeof body.gender === 'string' && body.gender.trim() ? body.gender.trim() : null,
-    source: typeof body.source === 'string' && body.source.trim() ? body.source.trim() : 'inbody_ocr',
+    testDate: cleanSafeLabel(body.testDate, 48),
+    deviceModel: cleanSafeLabel(body.deviceModel, 48),
+    gender: cleanSafeLabel(body.gender, 20),
+    source: cleanSafeLabel(body.source, 32) || 'inbody_ocr',
   }
 
   for (const field of FLOAT_FIELDS) {

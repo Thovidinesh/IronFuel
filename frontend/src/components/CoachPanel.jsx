@@ -57,7 +57,14 @@ export default function CoachPanel({
       })
       setMessages([
         ...nextMessages,
-        { role: 'assistant', content: data.reply, coachId: selectedCoachId },
+        {
+          role: 'assistant',
+          content: data.reply,
+          coachId: selectedCoachId,
+          contextUsed: data.context_used !== false,
+          guardrailBlocked: Boolean(data.guardrail_blocked),
+          securityRule: data.security_rule || null,
+        },
       ])
     } catch (err) {
       setAiError(err.message || 'Unable to get a response right now.')
@@ -247,7 +254,13 @@ export default function CoachPanel({
                         {msgCoach.name}
                       </div>
                       <span className="stat-sub" style={{ fontSize: '0.74rem' }}>
-                        {userProfile?.goal || 'Lean Strength'} • {userProfile?.workoutPlace || 'Going to Gym'}
+                        {msg.securityRule
+                          ? 'OWASP Prompt-Injection Guardrail • Context Excluded'
+                          : msg.guardrailBlocked
+                          ? 'Fitness-Only Guardrail • Context Excluded'
+                          : msg.contextUsed === false
+                          ? 'General Trainer Prompt • Context Not Attached'
+                          : `${userProfile?.goal || 'Lean Strength'} • ${userProfile?.workoutPlace || 'Going to Gym'}`}
                       </span>
                     </div>
                   </div>

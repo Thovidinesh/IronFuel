@@ -1,7 +1,9 @@
-import { Scale, Activity, Check, Flame, Target } from 'lucide-react'
+import { Scale, Activity, Check, Flame, Target, TrendingUp, TrendingDown } from 'lucide-react'
 import { COACHES } from '../data/coaches'
 import { ACTIVITY_LEVELS, calculateBmiMetrics } from '../data/bmi'
+import { computeScanDelta } from '../utils/streakAndDelta'
 import BodyCompositionDiagram from './BodyCompositionDiagram'
+import AiPlanGenerator from './AiPlanGenerator'
 import InBodySection from './InBodySection'
 
 export default function BmiPanel({
@@ -16,9 +18,23 @@ export default function BmiPanel({
   onInBodySaved,
   onInBodyDeleted,
   onSyncFromInBody,
+  userProfile,
+  aiGeneratedPlan,
+  onAiPlanGenerated,
+  aiPreferences,
+  onAiPreferencesChange,
+  autoApplyAiOnUpload,
+  onToggleAutoApplyAiOnUpload,
+  autoUpdatingPlan,
+  autoPlanNotice,
+  onApplyAiWorkoutPlan,
+  onApplyAiDietPlan,
+  onNavigateTab,
 }) {
   const metrics = calculateBmiMetrics(bodyStats)
   const activeCoach = COACHES.find((c) => c.id === selectedCoachId) || COACHES[0]
+  const scanDelta =
+    inBodyReports.length >= 2 ? computeScanDelta(inBodyReports[0], inBodyReports[1]) : null
 
   const getCoachBmiTake = () => {
     if (!metrics.hasStats) {
@@ -206,7 +222,85 @@ export default function BmiPanel({
         </div>
       </div>
 
+      {scanDelta && (
+        <div className="card delta-card">
+          <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <span className="card-title">
+                <TrendingUp size={18} color="var(--emerald)" /> Progress vs Previous Report
+              </span>
+              <p className="stat-sub" style={{ marginTop: 3 }}>
+                Comparing <strong>{scanDelta.previousDate}</strong> → <strong>{scanDelta.latestDate}</strong> (automatically factored into your AI Workout &amp; Diet plans).
+              </p>
+            </div>
+            <span className="pill pill-emerald">Latest Scan Delta</span>
+          </div>
+
+          <div className="delta-grid">
+            {scanDelta.items.map((item) => {
+              const toneClass =
+                item.direction === 'positive'
+                  ? 'pill-emerald'
+                  : item.direction === 'negative'
+                  ? 'pill-rose'
+                  : 'pill-blue'
+              const badgeText =
+                item.direction === 'positive'
+                  ? 'Positive'
+                  : item.direction === 'negative'
+                  ? 'Negative'
+                  : 'No Change'
+
+              return (
+                <div key={item.key} className="delta-tile">
+                  <div className="inbody-field-top">
+                    <span className="inbody-history-label">{item.label}</span>
+                    <span className={`pill pill-xs ${toneClass}`}>
+                      {item.direction === 'positive' ? (
+                        <TrendingUp size={10} />
+                      ) : item.direction === 'negative' ? (
+                        <TrendingDown size={10} />
+                      ) : null}{' '}
+                      {badgeText}
+                    </span>
+                  </div>
+                  <div className="delta-val">
+                    {item.formattedDiff}
+                    {item.unit}
+                  </div>
+                  <div className="inbody-range-caption">
+                    {item.prev} → {item.curr}
+                    {item.unit}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       <BodyCompositionDiagram bodyStats={bodyStats} reports={inBodyReports} />
+
+      <AiPlanGenerator
+        authToken={authToken}
+        selectedCoachId={selectedCoachId}
+        bmiMetrics={metrics}
+        bodyStats={bodyStats}
+        userProfile={userProfile}
+        inBodyReports={inBodyReports}
+        scanDelta={scanDelta}
+        generatedPlan={aiGeneratedPlan}
+        onPlanGenerated={onAiPlanGenerated}
+        preferences={aiPreferences}
+        onPreferencesChange={onAiPreferencesChange}
+        autoApplyOnUpload={autoApplyAiOnUpload}
+        onToggleAutoApplyOnUpload={onToggleAutoApplyAiOnUpload}
+        autoUpdating={autoUpdatingPlan}
+        autoPlanNotice={autoPlanNotice}
+        onApplyWorkoutPlan={onApplyAiWorkoutPlan}
+        onApplyDietPlan={onApplyAiDietPlan}
+        onNavigateTab={onNavigateTab}
+      />
 
       <InBodySection
         authToken={authToken}

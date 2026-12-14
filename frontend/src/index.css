@@ -2615,3 +2615,369 @@ input[type='number'] {
   border-radius: 50%;
   display: inline-block;
 }
+
+/* AI Workout & Diet Plan Generator */
+.ai-gen-card {
+  margin-top: 20px;
+}
+
+.ai-gen-controls {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(145px, 1fr));
+  gap: 12px;
+}
+
+.ai-gen-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ai-gen-field-wide {
+  grid-column: span 2;
+}
+
+@media (max-width: 900px) {
+  .ai-gen-controls {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .ai-gen-field-wide {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 600px) {
+  .ai-gen-controls {
+    grid-template-columns: 1fr;
+  }
+  .ai-gen-field-wide {
+    grid-column: span 1;
+  }
+}
+
+.ai-gen-results {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ai-gen-summary {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border);
+}
+
+.ai-gen-summary p {
+  margin: 6px 0 0;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.ai-gen-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+@media (max-width: 960px) {
+  .ai-gen-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ai-gen-pane {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ai-gen-pane-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.ai-gen-days {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ai-gen-day-btn {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.ai-gen-day-btn.rest {
+  opacity: 0.72;
+}
+
+.ai-gen-day-btn.active {
+  border-color: var(--orange);
+  background: var(--orange);
+  color: #ffffff;
+}
+
+.ai-gen-day-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ai-gen-day-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 0.9rem;
+}
+
+.ai-gen-macro-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+  gap: 8px;
+}
+
+.ai-gen-macro-pill {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ai-gen-macro-pill span {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.ai-gen-macro-pill strong {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.ai-gen-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ai-gen-item {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ai-gen-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+}
+
+.ai-gen-foods {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.ai-gen-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+}
+
+.ai-gen-note {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+
+.ai-gen-tip-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px dashed var(--border);
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.ai-gen-tips-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ai-quick-banner {
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ai-quick-banner-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.ai-gen-auto-toggle {
+  margin-top: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+/* Consistency Streak & Cheat Days */
+.streak-card {
+  margin-top: 0;
+}
+
+.streak-week-strip {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 680px) {
+  .streak-week-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.streak-day-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 9px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-card-soft);
+  color: var(--text-secondary);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.streak-day-tile.today {
+  border-style: dashed;
+  border-color: var(--orange);
+}
+
+.streak-day-tile.completed {
+  background: var(--emerald-soft);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: var(--emerald);
+}
+
+.streak-day-tile.cheat {
+  background: var(--orange-soft);
+  border-color: rgba(242, 100, 25, 0.5);
+  color: var(--orange);
+}
+
+.streak-day-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.streak-day-icon {
+  font-size: 0.92rem;
+  font-weight: 800;
+  height: 20px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.streak-day-state {
+  font-size: 0.66rem;
+  font-weight: 600;
+  opacity: 0.9;
+}
+
+.streak-actions-row {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Previous vs Latest Report Comparison Deltas */
+.delta-card {
+  margin-top: 20px;
+}
+
+.delta-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+}
+
+.delta-tile {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.delta-val {
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--text);
+}

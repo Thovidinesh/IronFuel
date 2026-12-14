@@ -1,6 +1,6 @@
 const express = require('express')
 const rateLimit = require('express-rate-limit')
-const { askCoach, generatePlan } = require('../controllers/aiController')
+const { askCoach, generatePlan, generateWorkoutAndDietPlan } = require('../controllers/aiController')
 const { authenticateToken } = require('../middleware/auth')
 
 const router = express.Router()
@@ -15,5 +15,6 @@ const aiLimiter = rateLimit({
 
 router.post('/coach', authenticateToken, aiLimiter, askCoach)
 router.post('/plan', authenticateToken, aiLimiter, generatePlan)
+router.post('/generate-workout-diet', authenticateToken, aiLimiter, generateWorkoutAndDietPlan)
 
 module.exports = router
