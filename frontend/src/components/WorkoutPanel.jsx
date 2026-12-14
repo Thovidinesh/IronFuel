@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Check, Plus, Trash2, Timer, Play, Pause, RotateCcw } from 'lucide-react'
+import { Check, Plus, Trash2, Timer, Play, Pause, RotateCcw, Sparkles } from 'lucide-react'
 import { DAYS_OF_WEEK } from '../data/initialData'
 
 export default function WorkoutPanel({
@@ -11,6 +11,9 @@ export default function WorkoutPanel({
   onAddExercise,
   onDeleteExercise,
   onResetDayWorkouts,
+  aiWorkoutPlan,
+  onApplyAiWorkoutPlan,
+  onOpenAiGenerator,
 }) {
   const [name, setName] = useState('')
   const [muscle, setMuscle] = useState('Chest')
@@ -86,6 +89,39 @@ export default function WorkoutPanel({
           Rest day. Recovery is part of the plan.
         </div>
       )}
+
+      <div className="ai-quick-banner">
+        <div className="ai-quick-banner-text">
+          <Sparkles size={16} color="var(--orange)" />
+          <span>
+            {aiWorkoutPlan
+              ? `AI Plan ready: ${aiWorkoutPlan.splitName} (${aiWorkoutPlan.daysPerWeek} days/wk)`
+              : 'Generate an AI weekly workout & diet plan tailored to your BMI Report & InBody scan.'}
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {aiWorkoutPlan && onApplyAiWorkoutPlan && (
+            <button
+              type="button"
+              className="btn btn-primary"
+              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+              onClick={() => onApplyAiWorkoutPlan(aiWorkoutPlan)}
+            >
+              <Check size={14} /> Apply AI Workout Split
+            </button>
+          )}
+          {onOpenAiGenerator && (
+            <button
+              type="button"
+              className={`btn ${aiWorkoutPlan ? 'btn-ghost' : 'btn-primary'}`}
+              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+              onClick={onOpenAiGenerator}
+            >
+              <Sparkles size={14} /> {aiWorkoutPlan ? 'Regenerate in BMI' : 'Build AI Workout & Diet'}
+            </button>
+          )}
+        </div>
+      </div>
 
       <div className="timer-box">
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>

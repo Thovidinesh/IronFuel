@@ -14,10 +14,17 @@ import {
   Utensils,
   Footprints,
   Quote,
+  Check,
+  Pizza,
 } from 'lucide-react'
 import { DAYS_OF_WEEK } from '../data/initialData'
 import { HUMAN_QUOTES } from '../data/quotes'
 import { calculateBmiMetrics } from '../data/bmi'
+import {
+  MAX_CHEAT_DAYS_PER_WEEK,
+  calculateStreakStats,
+  getLast7DayWindow,
+} from '../utils/streakAndDelta'
 
 const STEP_GOAL = 10000
 
@@ -37,6 +44,9 @@ export default function OverviewPanel({
   dailySteps,
   userProfile,
   bodyStats,
+  streakMap = {},
+  streakNotice = '',
+  onSetStreakDay,
   onUpdateSteps,
   onToggleWater,
   onNavigate,
@@ -81,6 +91,8 @@ export default function OverviewPanel({
 
   const bmiMetrics = calculateBmiMetrics(bodyStats)
   const activeQuote = HUMAN_QUOTES[quoteIdx] || HUMAN_QUOTES[0]
+  const streakStats = calculateStreakStats(streakMap)
+  const last7Days = getLast7DayWindow(streakMap)
 
   const cycleQuote = (direction) => {
     setQuoteIdx((prev) => (prev + direction + HUMAN_QUOTES.length) % HUMAN_QUOTES.length)
@@ -521,6 +533,87 @@ export default function OverviewPanel({
                 </button>
               ))}
             </div>
+          </div>
+        </div>
+
+        {/* Consistency Streak with Protected Cheat Days */}
+        <div className="card streak-card">
+          <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <span className="card-title">
+                <Flame size={18} color="var(--orange)" /> Consistency Streak &amp; Cheat Days
+              </span>
+              <p className="stat-sub" style={{ marginTop: 2 }}>
+                Keep your daily streak alive—up to {MAX_CHEAT_DAYS_PER_WEEK} planned cheat days per week won&apos;t break your chain.
+              </p>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className="pill pill-orange">
+                <Flame size={12} /> {streakStats.streakDays} Day{streakStats.streakDays === 1 ? '' : 's'}
+              </span>
+              <span className="pill pill-blue">
+                Cheat Days: {streakStats.cheatDaysUsedThisWeek}/{MAX_CHEAT_DAYS_PER_WEEK} used (7d)
+              </span>
+            </div>
+          </div>
+
+          {streakNotice && <div className="notice-banner notice-warn" style={{ marginTop: 8 }}>{streakNotice}</div>}
+
+          <div className="streak-week-strip">
+            {last7Days.map((dayItem) => {
+              const isCompleted = dayItem.status === 'completed'
+              const isCheat = dayItem.status === 'cheat'
+              return (
+                <button
+                  key={dayItem.dateKey}
+                  type="button"
+                  className={`streak-day-tile ${dayItem.status} ${dayItem.isToday ? 'today' : ''}`}
+                  title="Click to cycle: On Track -> Cheat Day -> Pending"
+                  onClick={() => {
+                    if (!onSetStreakDay) return
+                    const next = isCompleted ? 'cheat' : isCheat ? 'pending' : 'completed'
+                    onSetStreakDay(dayItem.dateKey, next)
+                  }}
+                >
+                  <span className="streak-day-label">{dayItem.shortLabel}</span>
+                  <span className="streak-day-icon">
+                    {isCompleted ? (
+                      <Check size={15} strokeWidth={3} />
+                    ) : isCheat ? (
+                      <Pizza size={15} />
+                    ) : (
+                      dayItem.dayNum
+                    )}
+                  </span>
+                  <span className="streak-day-state">
+                    {isCompleted ? 'On Track' : isCheat ? 'Cheat' : 'Open'}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+
+          <div className="streak-actions-row">
+            <button
+              type="button"
+              className={`btn ${streakStats.todayStatus === 'completed' ? 'btn-primary' : 'btn-ghost'}`}
+              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+              onClick={() => onSetStreakDay?.(streakStats.todayKey, 'completed')}
+            >
+              <Check size={14} />{' '}
+              {streakStats.todayStatus === 'completed' ? 'Today Completed' : 'Complete Today'}
+            </button>
+            <button
+              type="button"
+              className={`btn ${streakStats.todayStatus === 'cheat' ? 'btn-blue' : 'btn-ghost'}`}
+              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+              onClick={() => onSetStreakDay?.(streakStats.todayKey, 'cheat')}
+            >
+              <Pizza size={14} />{' '}
+              {streakStats.todayStatus === 'cheat'
+                ? 'Cheat Day Active (Streak Safe)'
+                : `Use Cheat Day (${streakStats.cheatDaysRemaining} left)`}
+            </button>
           </div>
         </div>
       </div>

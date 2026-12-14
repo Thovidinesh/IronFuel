@@ -91,6 +91,16 @@ export function generateAiPlanApi(token, payload) {
   })
 }
 
+export function generateWorkoutAndDietApi(token, payload) {
+  return request('/ai/generate-workout-diet', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(payload),
+  })
+}
+
 export function extractInBodyApi(token, { imageBase64, fileName }) {
   return request('/inbody/extract', {
     method: 'POST',

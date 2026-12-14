@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Flame, Plus, Trash2, Utensils, Droplets, SlidersHorizontal, Sparkles } from 'lucide-react'
+import { Flame, Plus, Trash2, Utensils, Droplets, SlidersHorizontal, Sparkles, Pizza } from 'lucide-react'
 import { MEAL_CATEGORIES } from '../data/initialData'
+import { MAX_CHEAT_DAYS_PER_WEEK, calculateStreakStats } from '../utils/streakAndDelta'
 
 const QUICK_RECOMMENDATIONS = [
   {
@@ -40,6 +41,12 @@ export default function DietPanel({
   onDeleteMeal,
   onUpdateGoals,
   onToggleWater,
+  aiDietPlan,
+  onApplyAiDietPlan,
+  onOpenAiGenerator,
+  streakMap = {},
+  onSetStreakDay,
+  streakNotice = '',
 }) {
   const [mealName, setMealName] = useState('')
   const [category, setCategory] = useState('Breakfast')
@@ -62,6 +69,7 @@ export default function DietPanel({
 
   const proteinLeft = Math.max(0, goals.protein - totals.protein)
   const exceededCalories = totals.calories > goals.calories
+  const streakStats = calculateStreakStats(streakMap)
 
   const nextRecommendation =
     proteinLeft >= 35
@@ -105,9 +113,31 @@ export default function DietPanel({
 
   return (
     <div>
+      {streakNotice && <div className="notice-banner notice-warn">{streakNotice}</div>}
+
       {exceededCalories && (
-        <div className="notice-banner notice-warn">
-          You&apos;ve gone over today&apos;s target. Let&apos;s review what happened.
+        <div
+          className="notice-banner notice-warn"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}
+        >
+          <span>
+            {streakStats.todayStatus === 'cheat'
+              ? 'Planned Cheat Day active — your consistency streak is protected!'
+              : "You've gone over today's target. Mark as a planned Cheat Day to keep your streak alive."}
+          </span>
+          {onSetStreakDay && (
+            <button
+              type="button"
+              className={`btn ${streakStats.todayStatus === 'cheat' ? 'btn-blue' : 'btn-ghost'}`}
+              style={{ padding: '5px 12px', fontSize: '0.78rem' }}
+              onClick={() => onSetStreakDay(streakStats.todayKey, 'cheat')}
+            >
+              <Pizza size={14} />{' '}
+              {streakStats.todayStatus === 'cheat'
+                ? 'Cheat Day Protected'
+                : `Mark Cheat Day (${streakStats.cheatDaysUsedThisWeek}/${MAX_CHEAT_DAYS_PER_WEEK})`}
+            </button>
+          )}
         </div>
       )}
 
@@ -116,6 +146,39 @@ export default function DietPanel({
           Good. That&apos;s one meal sorted.
         </div>
       )}
+
+      <div className="ai-quick-banner">
+        <div className="ai-quick-banner-text">
+          <Sparkles size={16} color="var(--emerald)" />
+          <span>
+            {aiDietPlan
+              ? `AI Diet ready: ${aiDietPlan.dailyTargets?.calories || 0} kcal • ${aiDietPlan.dailyTargets?.protein || 0}g protein (${aiDietPlan.meals?.length || 0} meals)`
+              : 'Generate an AI daily diet & workout plan calibrated to your BMI Report & InBody scan.'}
+          </span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {aiDietPlan && onApplyAiDietPlan && (
+            <button
+              type="button"
+              className="btn btn-blue"
+              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+              onClick={() => onApplyAiDietPlan(aiDietPlan)}
+            >
+              Apply AI Targets &amp; Meals
+            </button>
+          )}
+          {onOpenAiGenerator && (
+            <button
+              type="button"
+              className={`btn ${aiDietPlan ? 'btn-ghost' : 'btn-primary'}`}
+              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+              onClick={onOpenAiGenerator}
+            >
+              <Sparkles size={14} /> {aiDietPlan ? 'Regenerate in BMI' : 'Build AI Workout & Diet'}
+            </button>
+          )}
+        </div>
+      </div>
 
       <div className="macro-row">
         <div className="macro-box">
