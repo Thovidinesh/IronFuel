@@ -291,39 +291,43 @@ select {
 .bento-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 18px;
+  gap: 16px;
   align-items: stretch;
+}
+
+.bento-full-row {
+  grid-column: 1 / -1;
 }
 
 .bento-center {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   min-width: 0;
 }
 
 .bento-top-row {
   display: grid;
   grid-template-columns: minmax(0, 1.42fr) minmax(250px, 0.92fr);
-  gap: 16px;
+  gap: 14px;
 }
 
 .bento-left-stack {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
 }
 
 .bento-mini-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: 14px;
 }
 
 .bento-bottom-row {
   display: grid;
   grid-template-columns: minmax(230px, 0.76fr) minmax(0, 1.44fr);
-  gap: 16px;
+  gap: 14px;
 }
 
 /* Cards */
@@ -661,11 +665,11 @@ select {
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 22px;
-  padding: 18px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   box-shadow: var(--shadow-card), var(--card-sheen);
 }
 
@@ -2876,74 +2880,348 @@ input[type='number'] {
   cursor: pointer;
 }
 
-/* Consistency Streak & Cheat Days */
+/* LeetCode-style Consistency Calendar & Cheat Passes */
 .streak-card {
   margin-top: 0;
+  padding: 18px 20px;
 }
 
-.streak-week-strip {
-  margin-top: 12px;
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
+.lc-streak-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
-@media (max-width: 680px) {
-  .streak-week-strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-.streak-day-tile {
+.lc-streak-title-block {
   display: flex;
   flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+
+.lc-streak-status-line {
+  display: block;
+  min-height: 1.35em;
+  line-height: 1.35em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lc-streak-metrics {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 9px 6px;
-  border-radius: 12px;
-  border: 1px solid var(--border);
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lc-stat-chip {
+  padding: 5px 10px;
+  border-radius: 9px;
   background: var(--bg-card-soft);
-  color: var(--text-secondary);
-  font-family: inherit;
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
 }
 
-.streak-day-tile.today {
-  border-style: dashed;
-  border-color: var(--orange);
+.lc-stat-chip span {
+  color: var(--text-muted);
+  font-weight: 600;
 }
 
-.streak-day-tile.completed {
-  background: var(--emerald-soft);
+.lc-stat-chip strong {
+  color: var(--text);
+  font-weight: 800;
+}
+
+.lc-stat-chip.highlight {
   border-color: rgba(34, 197, 94, 0.45);
+  background: var(--emerald-soft);
+}
+
+.lc-stat-chip.highlight strong {
   color: var(--emerald);
 }
 
-.streak-day-tile.cheat {
-  background: var(--orange-soft);
-  border-color: rgba(242, 100, 25, 0.5);
-  color: var(--orange);
+.lc-heatmap-scroll {
+  margin-top: 12px;
+  overflow-x: auto;
+  padding-bottom: 2px;
 }
 
-.streak-day-label {
-  font-size: 0.7rem;
-  font-weight: 700;
+.lc-heatmap-board {
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  min-width: max-content;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border);
 }
 
-.streak-day-icon {
-  font-size: 0.92rem;
-  font-weight: 800;
-  height: 20px;
-  display: inline-flex;
+.lc-day-axis {
+  display: grid;
+  grid-template-rows: 18px repeat(7, 14px);
+  gap: 4px;
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  padding-right: 4px;
+  flex-shrink: 0;
+}
+
+.lc-day-axis span {
+  display: flex;
   align-items: center;
 }
 
-.streak-day-state {
+.lc-weeks-grid {
+  display: flex;
+  flex: 1;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.lc-week-col {
+  display: grid;
+  grid-template-rows: 18px repeat(7, 14px);
+  gap: 4px;
+}
+
+.lc-week-col.month-gap {
+  margin-left: 7px;
+}
+
+.lc-month-label {
   font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.lc-cell {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 3.5px;
+  border: 1px solid transparent;
+  background: var(--bar-muted);
+  cursor: pointer;
+  transition: filter 0.12s ease, outline-color 0.12s ease;
+}
+
+.lc-cell:not(:disabled):not(.static):hover {
+  filter: brightness(1.18);
+  outline: 1.5px solid var(--text);
+  outline-offset: 1px;
+}
+
+.lc-cell.today {
+  border: 1.5px solid var(--orange);
+  box-shadow: 0 0 0 1px rgba(242, 100, 25, 0.35);
+}
+
+.lc-cell.completed {
+  background: #2cbb5d;
+}
+
+.lc-cell.cheat {
+  background: var(--orange);
+}
+
+.lc-cell.milestone {
+  box-shadow: inset 0 0 0 1.5px #fbbf24;
+}
+
+.lc-cell.milestone::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: #fef08a;
+  pointer-events: none;
+}
+
+.lc-cell.future {
+  opacity: 0.22;
+  cursor: default;
+}
+
+.lc-cell.static {
+  cursor: default;
+}
+
+.lc-milestone-progress-wrap {
+  margin-top: 12px;
+  padding: 0 2px;
+}
+
+.lc-milestone-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.78rem;
+  margin-bottom: 6px;
+}
+
+.lc-milestone-next-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
   font-weight: 600;
-  opacity: 0.9;
+}
+
+.lc-milestone-reward-inline {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.lc-milestone-count {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--orange);
+}
+
+.lc-milestone-bar-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bar-muted);
+  overflow: hidden;
+}
+
+.lc-milestone-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #2cbb5d, var(--orange));
+  transition: width 0.25s ease;
+}
+
+.lc-milestone-strip {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lc-milestone-pill {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: var(--bg-card-soft);
+  border: 1px solid var(--border);
+  opacity: 0.76;
+  min-width: 0;
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.lc-milestone-pill.cheat-reward {
+  border-style: dashed;
+  border-color: rgba(242, 100, 25, 0.45);
+}
+
+.lc-milestone-pill.unlocked {
+  opacity: 1;
+  border-style: solid;
+  border-color: rgba(44, 187, 93, 0.55);
+  background: rgba(44, 187, 93, 0.08);
+}
+
+.lc-milestone-pill.unlocked.cheat-reward {
+  border-color: rgba(242, 100, 25, 0.65);
+  background: var(--orange-soft);
+}
+
+.lc-milestone-badge-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--bar-muted);
+  color: var(--text-muted);
+}
+
+.lc-milestone-pill.cheat-reward .lc-milestone-badge-icon {
+  color: var(--orange);
+}
+
+.lc-milestone-pill.unlocked .lc-milestone-badge-icon {
+  background: #2cbb5d;
+  color: #ffffff;
+}
+
+.lc-milestone-pill.unlocked.cheat-reward .lc-milestone-badge-icon {
+  background: var(--orange);
+  color: #ffffff;
+}
+
+.lc-milestone-pill-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.lc-milestone-pill-text strong {
+  font-size: 0.78rem;
+  color: var(--text);
+}
+
+.lc-milestone-pill-text span {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lc-streak-footer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 900px) {
+  .lc-milestone-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .lc-milestone-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.lc-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 600;
 }
 
 .streak-actions-row {

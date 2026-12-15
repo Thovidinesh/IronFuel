@@ -38,6 +38,116 @@ export function countRecentCheatDays(streakMap = {}) {
   return count
 }
 
+function formatLocalKey(dateObj) {
+  const y = dateObj.getFullYear()
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0')
+  const day = String(dateObj.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+export const STREAK_MILESTONES = [
+  { days: 3, label: '3d Spark', reward: 'Momentum Ignited', isCheatReward: false },
+  { days: 7, label: '7d Streak', reward: 'Cheat Meal #1', isCheatReward: true },
+  { days: 14, label: '14d Streak', reward: 'Cheat Meal #2', isCheatReward: true },
+  { days: 21, label: '21d Habit', reward: 'Core Discipline', isCheatReward: false },
+  { days: 30, label: '30d Shield', reward: 'Cheat Feast #3', isCheatReward: true },
+  { days: 60, label: '60d Elite', reward: 'Elite Feast #4', isCheatReward: true },
+]
+
+function computeStreakRunMap(streakMap = {}) {
+  const activeDates = Object.keys(streakMap)
+    .filter((k) => streakMap[k] === 'completed' || streakMap[k] === 'cheat')
+    .sort()
+
+  const runByDate = {}
+  let run = 0
+  let prevTs = null
+
+  for (const key of activeDates) {
+    const [y, m, d] = key.split('-').map(Number)
+    const ts = new Date(y, m - 1, d, 12, 0, 0).getTime()
+    if (prevTs !== null && Math.round((ts - prevTs) / 86400000) === 1) {
+      run += 1
+    } else {
+      run = 1
+    }
+    runByDate[key] = run
+    prevTs = ts
+  }
+
+  return { activeDates, runByDate }
+}
+
+export function buildLeetCodeHeatmap(streakMap = {}, weeksCount = 18) {
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const milestoneByDay = STREAK_MILESTONES.reduce((acc, m) => {
+    acc[m.days] = m
+    return acc
+  }, {})
+  const { runByDate } = computeStreakRunMap(streakMap)
+
+  const today = new Date()
+  today.setHours(12, 0, 0, 0)
+  const todayKey = formatLocalKey(today)
+
+  // Day index with Monday = 0 .. Sunday = 6
+  const jsDay = today.getDay()
+  const mondayOffset = jsDay === 0 ? 6 : jsDay - 1
+  const currentWeekMonday = new Date(today)
+  currentWeekMonday.setDate(today.getDate() - mondayOffset)
+
+  const startMonday = new Date(currentWeekMonday)
+  startMonday.setDate(currentWeekMonday.getDate() - (weeksCount - 1) * 7)
+
+  const weeks = []
+  let prevMonth = -1
+
+  for (let w = 0; w < weeksCount; w += 1) {
+    const weekStart = new Date(startMonday)
+    weekStart.setDate(startMonday.getDate() + w * 7)
+
+    const nextWeekStart = new Date(startMonday)
+    nextWeekStart.setDate(startMonday.getDate() + (w + 1) * 7)
+
+    const month = weekStart.getMonth()
+    const isMonthStart = w > 0 && month !== prevMonth
+    // Avoid overlapping labels when week 0 only has a few days before month 1 starts
+    const hidePartialFirstMonth = w === 0 && nextWeekStart.getMonth() !== month
+    const monthLabel = !hidePartialFirstMonth && month !== prevMonth ? monthNames[month] : ''
+    prevMonth = month
+
+    const days = []
+    for (let d = 0; d < 7; d += 1) {
+      const cellDate = new Date(weekStart)
+      cellDate.setDate(weekStart.getDate() + d)
+      const dateKey = formatLocalKey(cellDate)
+      const isToday = dateKey === todayKey
+      const isFuture = cellDate > today
+      const status = isFuture ? 'future' : streakMap[dateKey] || 'pending'
+      const streakDayNum = isFuture ? 0 : runByDate[dateKey] || 0
+      const milestone = streakDayNum > 0 ? milestoneByDay[streakDayNum] || null : null
+
+      days.push({
+        dateKey,
+        displayDate: cellDate.toLocaleDateString(undefined, {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        }),
+        isToday,
+        isFuture,
+        status,
+        streakDayNum,
+        milestone,
+      })
+    }
+
+    weeks.push({ weekIndex: w, monthLabel, isMonthStart, days })
+  }
+
+  return weeks
+}
+
 export function calculateStreakStats(streakMap = {}) {
   const todayKey = getLocalDateKey(0)
   const todayStatus = streakMap[todayKey] || 'pending'
@@ -62,17 +172,56 @@ export function calculateStreakStats(streakMap = {}) {
     }
   }
 
+  // Compute max streak & total active days across all recorded dates
+  const { activeDates, runByDate } = computeStreakRunMap(streakMap)
+  let maxStreak = streakDays
+  for (const key of activeDates) {
+    if (runByDate[key] > maxStreak) {
+      maxStreak = runByDate[key]
+    }
+  }
+
   const cheatDaysUsedThisWeek = countRecentCheatDays(streakMap)
   const cheatDaysRemaining = Math.max(0, MAX_CHEAT_DAYS_PER_WEEK - cheatDaysUsedThisWeek)
+
+  const milestones = STREAK_MILESTONES.map((m) => ({
+    ...m,
+    unlocked: streakDays >= m.days,
+    achievedEver: maxStreak >= m.days,
+  }))
+
+  const earnedCheatMeals = milestones.filter((m) => m.unlocked && m.isCheatReward).length
+  const nextMilestone = milestones.find((m) => !m.unlocked) || null
+  const prevMilestoneDays = milestones.reduce(
+    (prev, m) => (m.unlocked && m.days > prev ? m.days : prev),
+    0
+  )
+  const progressToNextPct = nextMilestone
+    ? Math.min(
+        100,
+        Math.max(
+          0,
+          Math.round(
+            ((streakDays - prevMilestoneDays) / Math.max(1, nextMilestone.days - prevMilestoneDays)) * 100
+          )
+        )
+      )
+    : 100
 
   return {
     todayKey,
     todayStatus,
     streakDays,
+    maxStreak,
+    totalActiveDays: activeDates.length,
     completedDaysInStreak,
     cheatDaysInStreak,
     cheatDaysUsedThisWeek,
     cheatDaysRemaining,
+    milestones,
+    earnedCheatMeals,
+    nextMilestone,
+    progressToNextPct,
   }
 }
 
