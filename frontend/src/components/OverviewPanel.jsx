@@ -16,14 +16,16 @@ import {
   Quote,
   Check,
   Pizza,
+  Award,
+  Trophy,
 } from 'lucide-react'
 import { DAYS_OF_WEEK } from '../data/initialData'
 import { HUMAN_QUOTES } from '../data/quotes'
 import { calculateBmiMetrics } from '../data/bmi'
 import {
   MAX_CHEAT_DAYS_PER_WEEK,
+  buildLeetCodeHeatmap,
   calculateStreakStats,
-  getLast7DayWindow,
 } from '../utils/streakAndDelta'
 
 const STEP_GOAL = 10000
@@ -54,6 +56,7 @@ export default function OverviewPanel({
   const [scoreRange, setScoreRange] = useState('1w')
   const [selectedMacro, setSelectedMacro] = useState(null)
   const [quoteIdx, setQuoteIdx] = useState(0)
+  const [hoveredStreakCell, setHoveredStreakCell] = useState(null)
 
   const dayWorkout = workoutSplit[selectedDay] || { focus: '', exercises: [] }
   const exercises = dayWorkout.exercises || []
@@ -92,7 +95,7 @@ export default function OverviewPanel({
   const bmiMetrics = calculateBmiMetrics(bodyStats)
   const activeQuote = HUMAN_QUOTES[quoteIdx] || HUMAN_QUOTES[0]
   const streakStats = calculateStreakStats(streakMap)
-  const last7Days = getLast7DayWindow(streakMap)
+  const heatmapWeeks = buildLeetCodeHeatmap(streakMap, 48)
 
   const cycleQuote = (direction) => {
     setQuoteIdx((prev) => (prev + direction + HUMAN_QUOTES.length) % HUMAN_QUOTES.length)
@@ -535,87 +538,6 @@ export default function OverviewPanel({
             </div>
           </div>
         </div>
-
-        {/* Consistency Streak with Protected Cheat Days */}
-        <div className="card streak-card">
-          <div className="card-header" style={{ flexWrap: 'wrap', gap: 10 }}>
-            <div>
-              <span className="card-title">
-                <Flame size={18} color="var(--orange)" /> Consistency Streak &amp; Cheat Days
-              </span>
-              <p className="stat-sub" style={{ marginTop: 2 }}>
-                Keep your daily streak alive—up to {MAX_CHEAT_DAYS_PER_WEEK} planned cheat days per week won&apos;t break your chain.
-              </p>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span className="pill pill-orange">
-                <Flame size={12} /> {streakStats.streakDays} Day{streakStats.streakDays === 1 ? '' : 's'}
-              </span>
-              <span className="pill pill-blue">
-                Cheat Days: {streakStats.cheatDaysUsedThisWeek}/{MAX_CHEAT_DAYS_PER_WEEK} used (7d)
-              </span>
-            </div>
-          </div>
-
-          {streakNotice && <div className="notice-banner notice-warn" style={{ marginTop: 8 }}>{streakNotice}</div>}
-
-          <div className="streak-week-strip">
-            {last7Days.map((dayItem) => {
-              const isCompleted = dayItem.status === 'completed'
-              const isCheat = dayItem.status === 'cheat'
-              return (
-                <button
-                  key={dayItem.dateKey}
-                  type="button"
-                  className={`streak-day-tile ${dayItem.status} ${dayItem.isToday ? 'today' : ''}`}
-                  title="Click to cycle: On Track -> Cheat Day -> Pending"
-                  onClick={() => {
-                    if (!onSetStreakDay) return
-                    const next = isCompleted ? 'cheat' : isCheat ? 'pending' : 'completed'
-                    onSetStreakDay(dayItem.dateKey, next)
-                  }}
-                >
-                  <span className="streak-day-label">{dayItem.shortLabel}</span>
-                  <span className="streak-day-icon">
-                    {isCompleted ? (
-                      <Check size={15} strokeWidth={3} />
-                    ) : isCheat ? (
-                      <Pizza size={15} />
-                    ) : (
-                      dayItem.dayNum
-                    )}
-                  </span>
-                  <span className="streak-day-state">
-                    {isCompleted ? 'On Track' : isCheat ? 'Cheat' : 'Open'}
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-
-          <div className="streak-actions-row">
-            <button
-              type="button"
-              className={`btn ${streakStats.todayStatus === 'completed' ? 'btn-primary' : 'btn-ghost'}`}
-              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
-              onClick={() => onSetStreakDay?.(streakStats.todayKey, 'completed')}
-            >
-              <Check size={14} />{' '}
-              {streakStats.todayStatus === 'completed' ? 'Today Completed' : 'Complete Today'}
-            </button>
-            <button
-              type="button"
-              className={`btn ${streakStats.todayStatus === 'cheat' ? 'btn-blue' : 'btn-ghost'}`}
-              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
-              onClick={() => onSetStreakDay?.(streakStats.todayKey, 'cheat')}
-            >
-              <Pizza size={14} />{' '}
-              {streakStats.todayStatus === 'cheat'
-                ? 'Cheat Day Active (Streak Safe)'
-                : `Use Cheat Day (${streakStats.cheatDaysRemaining} left)`}
-            </button>
-          </div>
-        </div>
       </div>
 
       {/* Right Column: Google Fit Ready Step Counter + Human Motivation + BMI + Nutrition + Vitals */}
@@ -756,6 +678,204 @@ export default function OverviewPanel({
           </div>
         </div>
       </aside>
+
+      {/* Full-Width LeetCode-style Consistency Calendar, Milestones & Cheat Meal Rewards */}
+      <section className="card streak-card bento-full-row">
+        <div className="lc-streak-header">
+          <div className="lc-streak-title-block">
+            <span className="card-title">
+              <Flame size={18} color="var(--orange)" /> Consistency Calendar
+            </span>
+            <span className="stat-sub lc-streak-status-line">
+              {hoveredStreakCell
+                ? `${hoveredStreakCell.displayDate} • ${
+                    hoveredStreakCell.status === 'completed'
+                      ? 'Completed'
+                      : hoveredStreakCell.status === 'cheat'
+                      ? 'Cheat Pass (Protected)'
+                      : 'Open'
+                  }${
+                    hoveredStreakCell.milestone
+                      ? ` • Milestone: ${hoveredStreakCell.milestone.reward}`
+                      : hoveredStreakCell.streakDayNum > 0
+                      ? ` • Day ${hoveredStreakCell.streakDayNum} of run`
+                      : ''
+                  }`
+                : 'Hover or click any square to log On Track, or earn Cheat Meals at milestones'}
+            </span>
+          </div>
+
+          <div className="lc-streak-metrics">
+            <div className="lc-stat-chip">
+              <span>Active Days</span>
+              <strong>{streakStats.totalActiveDays}</strong>
+            </div>
+            <div className="lc-stat-chip">
+              <span>Max Streak</span>
+              <strong>{streakStats.maxStreak}d</strong>
+            </div>
+            <div className="lc-stat-chip highlight">
+              <span>Current Streak</span>
+              <strong>
+                <Flame size={13} style={{ verticalAlign: 'middle' }} /> {streakStats.streakDays}d
+              </strong>
+            </div>
+            <div className="lc-stat-chip">
+              <span>Cheat Passes (7d)</span>
+              <strong style={{ color: 'var(--orange)' }}>
+                {streakStats.cheatDaysRemaining}/{MAX_CHEAT_DAYS_PER_WEEK} left
+              </strong>
+            </div>
+          </div>
+        </div>
+
+        {streakNotice && <div className="notice-banner notice-warn" style={{ marginTop: 10 }}>{streakNotice}</div>}
+
+        {/* Sleek Inline Milestone Progress */}
+        <div className="lc-milestone-progress-wrap">
+          <div className="lc-milestone-progress-meta">
+            <span className="lc-milestone-next-label">
+              {streakStats.nextMilestone ? (
+                <>
+                  <Award size={14} color="var(--orange)" />{' '}
+                  Next Milestone: <strong>{streakStats.nextMilestone.days}d</strong>{' '}
+                  <span className="lc-milestone-reward-inline">
+                    ({streakStats.nextMilestone.isCheatReward ? '🍕 ' : ''}
+                    {streakStats.nextMilestone.reward})
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Trophy size={14} color="var(--emerald)" /> All streak milestones unlocked! Keep going!
+                </>
+              )}
+            </span>
+            <span className="lc-milestone-count">
+              {streakStats.nextMilestone
+                ? `${Math.max(0, streakStats.nextMilestone.days - streakStats.streakDays)}d to go`
+                : `${streakStats.earnedCheatMeals} cheat rewards earned`}
+            </span>
+          </div>
+          <div className="lc-milestone-bar-track" aria-hidden="true">
+            <div
+              className="lc-milestone-bar-fill"
+              style={{ width: `${streakStats.progressToNextPct}%` }}
+            />
+          </div>
+        </div>
+
+        <div className="lc-heatmap-scroll">
+          <div className="lc-heatmap-board">
+            <div className="lc-day-axis" aria-hidden="true">
+              <span />
+              <span>Mon</span>
+              <span />
+              <span>Wed</span>
+              <span />
+              <span>Fri</span>
+              <span />
+              <span />
+            </div>
+
+            <div className="lc-weeks-grid" role="grid" aria-label="Daily workout and diet consistency heatmap">
+              {heatmapWeeks.map((week) => (
+                <div
+                  key={week.weekIndex}
+                  className={`lc-week-col ${week.isMonthStart ? 'month-gap' : ''}`}
+                >
+                  <span className="lc-month-label">{week.monthLabel}</span>
+                  {week.days.map((cell) => {
+                    const canToggle = !cell.isFuture
+                    const nextStatus =
+                      cell.status === 'completed'
+                        ? 'cheat'
+                        : cell.status === 'cheat'
+                        ? 'pending'
+                        : 'completed'
+
+                    return (
+                      <button
+                        key={cell.dateKey}
+                        type="button"
+                        disabled={!canToggle}
+                        className={`lc-cell ${cell.status} ${cell.isToday ? 'today' : ''} ${
+                          cell.milestone ? 'milestone' : ''
+                        }`}
+                        aria-label={`${cell.displayDate}: ${cell.status}${
+                          cell.milestone ? ` (${cell.milestone.reward})` : ''
+                        }`}
+                        onMouseEnter={() => canToggle && setHoveredStreakCell(cell)}
+                        onMouseLeave={() => setHoveredStreakCell(null)}
+                        onClick={() => canToggle && onSetStreakDay?.(cell.dateKey, nextStatus)}
+                      />
+                    )
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Full-Width Milestones & Earned Cheat Meals */}
+        <div className="lc-milestone-strip" aria-label="Streak milestones and cheat meal rewards">
+          {streakStats.milestones.map((ms) => (
+            <div
+              key={ms.days}
+              className={`lc-milestone-pill ${ms.unlocked ? 'unlocked' : ''} ${
+                ms.isCheatReward ? 'cheat-reward' : ''
+              }`}
+            >
+              <span className="lc-milestone-badge-icon">
+                {ms.isCheatReward ? (
+                  <Pizza size={13} />
+                ) : ms.unlocked ? (
+                  <Check size={13} />
+                ) : (
+                  <Award size={13} />
+                )}
+              </span>
+              <div className="lc-milestone-pill-text">
+                <strong>{ms.days}d</strong>
+                <span>{ms.reward}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="lc-streak-footer">
+          <div className="streak-actions-row" style={{ marginTop: 0 }}>
+            <button
+              type="button"
+              className={`btn ${streakStats.todayStatus === 'completed' ? 'btn-primary' : 'btn-ghost'}`}
+              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+              onClick={() => onSetStreakDay?.(streakStats.todayKey, 'completed')}
+            >
+              <Check size={14} />{' '}
+              {streakStats.todayStatus === 'completed' ? 'Today Completed' : 'Complete Today'}
+            </button>
+            <button
+              type="button"
+              className={`btn ${streakStats.todayStatus === 'cheat' ? 'btn-blue' : 'btn-ghost'}`}
+              style={{ padding: '7px 14px', fontSize: '0.8rem' }}
+              onClick={() => onSetStreakDay?.(streakStats.todayKey, 'cheat')}
+            >
+              <Pizza size={14} />{' '}
+              {streakStats.todayStatus === 'cheat'
+                ? 'Cheat Pass Active'
+                : `Use Cheat Pass (${streakStats.cheatDaysRemaining} left)`}
+            </button>
+          </div>
+
+          <div className="lc-legend">
+            <span>Miss</span>
+            <i className="lc-cell pending static" />
+            <i className="lc-cell cheat static" title="Cheat Pass (Streak Protected)" />
+            <i className="lc-cell completed static" title="Completed Day" />
+            <i className="lc-cell completed milestone static" title="Milestone / Cheat Meal Unlocked" />
+            <span>On Track</span>
+          </div>
+        </div>
+      </section>
     </div>
   )
 }

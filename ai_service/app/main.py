@@ -14,6 +14,7 @@ from .prompts import (
 from .gemini_client import call_gemini
 from .inbody_ocr import parse_inbody_image
 from .logger import log_ai_error
+from .fitness_engine import build_validated_workout_plan, calculate_validated_metrics
 from .security import (
     detect_prompt_injection,
     sanitize_coach_id,
@@ -291,214 +292,92 @@ def _extract_json_object(raw_text: str) -> dict[str, Any]:
 
 WORKOUT_DIET_RESPONSE_SCHEMA: dict[str, Any] = {
     "type": "object",
-    "required": ["summary", "workoutPlan", "dietPlan"],
+    "required": ["summary", "cardioAndCoreNote", "meals", "hydrationAndTips"],
     "properties": {
         "summary": {"type": "string"},
-        "workoutPlan": {
-            "type": "object",
-            "required": ["splitName", "daysPerWeek", "cardioAndCore", "weeklySchedule"],
-            "properties": {
-                "splitName": {"type": "string"},
-                "daysPerWeek": {"type": "integer"},
-                "cardioAndCore": {"type": "string"},
-                "weeklySchedule": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "required": ["day", "focus", "durationMin", "isRest", "exercises"],
-                        "properties": {
-                            "day": {"type": "string"},
-                            "focus": {"type": "string"},
-                            "durationMin": {"type": "integer"},
-                            "isRest": {"type": "boolean"},
-                            "exercises": {
-                                "type": "array",
-                                "items": {
-                                    "type": "object",
-                                    "required": ["name", "muscle", "sets", "reps"],
-                                    "properties": {
-                                        "name": {"type": "string"},
-                                        "muscle": {"type": "string"},
-                                        "sets": {"type": "integer"},
-                                        "reps": {"type": "string"},
-                                        "weightKg": {"type": "number"},
-                                        "restSec": {"type": "integer"},
-                                        "notes": {"type": "string"},
-                                    },
-                                },
-                            },
-                        },
-                    },
+        "cardioAndCoreNote": {"type": "string"},
+        "meals": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["category", "name", "foods"],
+                "properties": {
+                    "category": {"type": "string"},
+                    "name": {"type": "string"},
+                    "timing": {"type": "string"},
+                    "foods": {"type": "string"},
+                    "reason": {"type": "string"},
                 },
             },
         },
-        "dietPlan": {
-            "type": "object",
-            "required": ["strategy", "dailyTargets", "meals", "hydrationAndTips"],
-            "properties": {
-                "strategy": {"type": "string"},
-                "dailyTargets": {
-                    "type": "object",
-                    "required": ["calories", "protein", "carbs", "fat", "waterGlasses"],
-                    "properties": {
-                        "calories": {"type": "integer"},
-                        "protein": {"type": "integer"},
-                        "carbs": {"type": "integer"},
-                        "fat": {"type": "integer"},
-                        "waterGlasses": {"type": "integer"},
-                    },
-                },
-                "meals": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "required": ["name", "category", "calories", "protein", "carbs", "fat"],
-                        "properties": {
-                            "name": {"type": "string"},
-                            "category": {"type": "string"},
-                            "timing": {"type": "string"},
-                            "calories": {"type": "integer"},
-                            "protein": {"type": "integer"},
-                            "carbs": {"type": "integer"},
-                            "fat": {"type": "integer"},
-                            "foods": {"type": "string"},
-                            "reason": {"type": "string"},
-                        },
-                    },
-                },
-                "hydrationAndTips": {
-                    "type": "array",
-                    "items": {"type": "string"},
-                },
-            },
+        "hydrationAndTips": {
+            "type": "array",
+            "items": {"type": "string"},
         },
     },
 }
 
 
-def _normalize_generated_plan(raw_data: dict[str, Any]) -> dict[str, Any]:
-    allowed_days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
-    allowed_muscles = {
-        "Chest", "Back", "Shoulders", "Biceps", "Triceps",
-        "Quads", "Hamstrings", "Glutes", "Calves", "Core", "Cardio", "Mobility",
+def _merge_llm_interpretation_with_blueprint(
+    raw_llm: dict[str, Any],
+    calc: dict[str, Any],
+    workout_blueprint: dict[str, Any],
+) -> dict[str, Any]:
+    llm_meals = raw_llm.get("meals") or []
+    by_cat: dict[str, dict[str, Any]] = {}
+    for m in llm_meals:
+        if isinstance(m, dict) and m.get("name"):
+            cat_key = str(m.get("category") or "").strip().lower()
+            by_cat[cat_key] = m
+
+    default_timings = {
+        "Breakfast": "8:00 AM",
+        "Lunch": "1:00 PM",
+        "Dinner": "8:00 PM",
+        "Snacks": "5:00 PM",
     }
-    allowed_categories = {"Breakfast", "Lunch", "Dinner", "Snacks"}
 
-    workout_raw = raw_data.get("workoutPlan") or {}
-    schedule_raw = workout_raw.get("weeklySchedule") or []
-    by_day: dict[str, dict[str, Any]] = {}
-
-    for item in schedule_raw:
-        if not isinstance(item, dict):
-            continue
-        day_name = str(item.get("day") or "").strip().capitalize()
-        matched_day = next((d for d in allowed_days if d.lower() == day_name.lower()), None)
-        if not matched_day:
-            continue
-
-        exercises_clean = []
-        for ex in item.get("exercises") or []:
-            if not isinstance(ex, dict) or not ex.get("name"):
-                continue
-            raw_muscle = str(ex.get("muscle") or "Core").strip()
-            muscle = next((m for m in allowed_muscles if m.lower() == raw_muscle.lower()), "Core")
-            try:
-                sets_num = max(1, int(round(float(ex.get("sets") or 3))))
-            except (TypeError, ValueError):
-                sets_num = 3
-            try:
-                weight_num = max(0.0, float(ex.get("weightKg") or 0))
-            except (TypeError, ValueError):
-                weight_num = 0.0
-            try:
-                rest_sec = max(15, int(round(float(ex.get("restSec") or 90))))
-            except (TypeError, ValueError):
-                rest_sec = 90
-
-            exercises_clean.append({
-                "name": str(ex.get("name")).strip(),
-                "muscle": muscle,
-                "sets": sets_num,
-                "reps": str(ex.get("reps") or "10-12").strip(),
-                "weightKg": weight_num,
-                "restSec": rest_sec,
-                "notes": str(ex.get("notes") or "").strip(),
-            })
-
-        try:
-            duration_min = int(round(float(item.get("durationMin") or (0 if not exercises_clean else 50))))
-        except (TypeError, ValueError):
-            duration_min = 50 if exercises_clean else 0
-
-        by_day[matched_day] = {
-            "day": matched_day,
-            "focus": str(item.get("focus") or ("Rest & Recovery" if not exercises_clean else "Full Body")).strip(),
-            "durationMin": duration_min,
-            "isRest": bool(item.get("isRest")) if exercises_clean else True,
-            "exercises": exercises_clean,
-        }
-
-    weekly_schedule = [
-        by_day.get(
-            day_name,
-            {
-                "day": day_name,
-                "focus": "Rest & Active Recovery",
-                "durationMin": 0,
-                "isRest": True,
-                "exercises": [],
-            },
-        )
-        for day_name in allowed_days
-    ]
-
-    diet_raw = raw_data.get("dietPlan") or {}
-    targets_raw = diet_raw.get("dailyTargets") or {}
-
-    def safe_int(val: Any, default: int) -> int:
-        try:
-            return max(0, int(round(float(val))))
-        except (TypeError, ValueError):
-            return default
-
-    meals_clean = []
-    for meal in diet_raw.get("meals") or []:
-        if not isinstance(meal, dict) or not meal.get("name"):
-            continue
-        raw_cat = str(meal.get("category") or "Snacks").strip()
-        cat = next((c for c in allowed_categories if c.lower() == raw_cat.lower()), "Snacks")
-        meals_clean.append({
-            "name": str(meal.get("name")).strip(),
+    merged_meals: list[dict[str, Any]] = []
+    for slot in calc["mealSlots"]:
+        cat = slot["category"]
+        matched = by_cat.get(cat.lower()) or (llm_meals[len(merged_meals)] if len(merged_meals) < len(llm_meals) and isinstance(llm_meals[len(merged_meals)], dict) else {})
+        merged_meals.append({
+            "name": str(matched.get("name") or f"High-Protein {cat}").strip(),
             "category": cat,
-            "timing": str(meal.get("timing") or "").strip(),
-            "calories": safe_int(meal.get("calories"), 400),
-            "protein": safe_int(meal.get("protein"), 30),
-            "carbs": safe_int(meal.get("carbs"), 40),
-            "fat": safe_int(meal.get("fat"), 12),
-            "foods": str(meal.get("foods") or "").strip(),
-            "reason": str(meal.get("reason") or "").strip(),
+            "timing": str(matched.get("timing") or default_timings.get(cat, "")).strip(),
+            "calories": slot["calories"],
+            "protein": slot["protein"],
+            "carbs": slot["carbs"],
+            "fat": slot["fat"],
+            "foods": str(matched.get("foods") or "Balanced whole-food protein, complex carbs & vegetables").strip(),
+            "reason": str(matched.get("reason") or "Calibrated to your exact macro slot").strip(),
         })
 
+    cardio_note = str(raw_llm.get("cardioAndCoreNote") or "").strip()
+    combined_cardio = (
+        f"{workout_blueprint['cardioAndCore']} {cardio_note}".strip()
+        if cardio_note
+        else workout_blueprint["cardioAndCore"]
+    )
+
     return {
-        "summary": str(raw_data.get("summary") or "").strip(),
+        "summary": str(raw_llm.get("summary") or calc["strategy"]).strip(),
         "workoutPlan": {
-            "splitName": str(workout_raw.get("splitName") or "Personalized Weekly Split").strip(),
-            "daysPerWeek": safe_int(workout_raw.get("daysPerWeek"), sum(1 for d in weekly_schedule if d["exercises"])),
-            "cardioAndCore": str(workout_raw.get("cardioAndCore") or "").strip(),
-            "weeklySchedule": weekly_schedule,
+            **workout_blueprint,
+            "cardioAndCore": combined_cardio,
         },
         "dietPlan": {
-            "strategy": str(diet_raw.get("strategy") or "").strip(),
-            "dailyTargets": {
-                "calories": safe_int(targets_raw.get("calories"), 2200),
-                "protein": safe_int(targets_raw.get("protein"), 160),
-                "carbs": safe_int(targets_raw.get("carbs"), 220),
-                "fat": safe_int(targets_raw.get("fat"), 65),
-                "waterGlasses": safe_int(targets_raw.get("waterGlasses"), 10),
-            },
-            "meals": meals_clean,
+            "strategy": calc["strategy"],
+            "dailyTargets": calc["dailyTargets"],
+            "meals": merged_meals,
             "hydrationAndTips": [
-                str(tip).strip() for tip in (diet_raw.get("hydrationAndTips") or []) if str(tip).strip()
+                str(tip).strip()
+                for tip in (raw_llm.get("hydrationAndTips") or [])
+                if str(tip).strip()
+            ][:4]
+            or [
+                f"Aim for {calc['dailyTargets']['waterGlasses']} glasses of water daily.",
+                "Hit your protein target evenly across all 4 meals.",
             ],
         },
     }
@@ -515,11 +394,22 @@ async def ai_generate_workout_diet(payload: WorkoutDietRequest):
                 detail="Custom focus/notes contain disallowed instructions. Describe only fitness or diet preferences.",
             )
 
+        # Deterministic Python calculation & validated rule blueprint (numbers not invented by LLM)
+        calc = calculate_validated_metrics(payload.user, payload.context)
+        workout_blueprint = build_validated_workout_plan(
+            payload.user,
+            payload.context,
+            safe_prefs,
+            calc,
+        )
+
         system_prompt = build_system_prompt(coach_id)
         prompt = build_workout_diet_generation_prompt(
             payload.user,
             payload.context,
             safe_prefs,
+            calc,
+            workout_blueprint,
         )
 
         try:
@@ -527,7 +417,7 @@ async def ai_generate_workout_diet(payload: WorkoutDietRequest):
                 system_prompt=system_prompt,
                 user_message=prompt,
                 temperature=0.45,
-                max_output_tokens=8192,
+                max_output_tokens=2048,
                 response_mime_type="application/json",
                 response_schema=WORKOUT_DIET_RESPONSE_SCHEMA,
             )
@@ -537,7 +427,7 @@ async def ai_generate_workout_diet(payload: WorkoutDietRequest):
                     system_prompt=system_prompt,
                     user_message=prompt,
                     temperature=0.45,
-                    max_output_tokens=8192,
+                    max_output_tokens=2048,
                     response_mime_type="application/json",
                 )
             else:
@@ -551,17 +441,18 @@ async def ai_generate_workout_diet(payload: WorkoutDietRequest):
                 result.get("model"),
                 parse_exc,
             )
-            # Single fast retry without strict schema constraints
             retry_result = await call_gemini(
                 system_prompt=system_prompt,
                 user_message=prompt,
                 temperature=0.2,
-                max_output_tokens=8192,
+                max_output_tokens=2048,
                 response_mime_type="application/json",
             )
             result = retry_result
             parsed = _extract_json_object(result["reply"])
-        normalized = sanitize_structured_plan_output(_normalize_generated_plan(parsed))
+
+        merged = _merge_llm_interpretation_with_blueprint(parsed, calc, workout_blueprint)
+        normalized = sanitize_structured_plan_output(merged)
         return {
             **normalized,
             "coach_id": coach_id,

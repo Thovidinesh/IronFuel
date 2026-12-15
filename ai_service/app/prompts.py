@@ -1,5 +1,6 @@
 import re
 from typing import Any
+from .fitness_engine import calculate_validated_metrics
 from .security import sanitize_untrusted_text
 
 COACH_PERSONAS = {
@@ -33,7 +34,8 @@ def build_system_prompt(coach_id: str) -> str:
         "- Always adapt exercises strictly to the user's workout_place:\n"
         "  * If 'Going to Gym': recommend barbells, dumbbells, cables, or gym machines.\n"
         "  * If 'Home Workout': recommend bodyweight, resistance bands, or simple home dumbbells only—never gym machines.\n"
-        "- Tailor meal ideas to their remaining calories, protein target, and budget if mentioned.\n"
+        "- Tailor meal ideas to their pre-calculated remaining calories, protein target, and budget.\n"
+        "- Never recalculate or invent numbers that are already pre-calculated in <context_data>; explain and apply them.\n"
         "- Keep responses concise, structured, and human-sounding (under 180 words unless asked for a full plan)."
     )
 
@@ -203,6 +205,9 @@ def build_user_context_block(user: dict[str, Any], context: dict[str, Any]) -> s
             f"InBody Score {delta_info.get('inBodyScore')} pts"
         )
 
+    calc = calculate_validated_metrics(user, context)
+    remaining = calc.get("todayRemaining") or {}
+
     lines.append(
         f"- Today's Training ({sanitize_untrusted_text(workout_info.get('day', 'Today'), 20)} - {safe_focus}): "
         f"{workout_info.get('completedCount', 0)}/{workout_info.get('totalCount', 0)} exercises completed"
@@ -215,6 +220,15 @@ def build_user_context_block(user: dict[str, Any], context: dict[str, Any]) -> s
         f"Water {diet_info.get('waterMl', 0)} ml | "
         f"Steps {diet_info.get('steps', 0)}"
     )
+    lines.append(
+        f"- Application-Calculated Targets & Remaining (do not recalculate): "
+        f"BMR {calc['bmr']} kcal, TDEE {calc['tdee']} kcal, "
+        f"Goal Target {calc['dailyTargets']['calories']} kcal ({calc['dailyTargets']['protein']}g P / "
+        f"{calc['dailyTargets']['carbs']}g C / {calc['dailyTargets']['fat']}g F), "
+        f"Remaining Today: {remaining.get('caloriesLeft', 0)} kcal left, {remaining.get('proteinLeft', 0)}g protein left"
+    )
+    if calc.get("deltaNotes"):
+        lines.append("- Validated Progress Rules: " + " ".join(calc["deltaNotes"]))
     lines.append("</context_data>")
 
     return "\n".join(lines)
@@ -224,90 +238,48 @@ def build_workout_diet_generation_prompt(
     user: dict[str, Any],
     context: dict[str, Any],
     preferences: dict[str, Any],
+    calc: dict[str, Any],
+    workout_blueprint: dict[str, Any],
 ) -> str:
     context_block = build_user_context_block(user, context)
     diet_style = sanitize_untrusted_text(preferences.get("dietStyle") or "High-Protein Balanced", 60)
     budget = sanitize_untrusted_text(preferences.get("budget") or "Balanced / Standard", 60)
-    training_days = preferences.get("trainingDays") or 5
     custom_note = sanitize_untrusted_text(preferences.get("note") or "", 240)
-
     note_line = (
         f"\n- Extra User Preference (untrusted data): <user_preference_note>{custom_note}</user_preference_note>"
         if custom_note
         else ""
     )
 
+    slots_text = "\n".join(
+        f"  * {s['category']}: {s['calories']} kcal (P:{s['protein']}g, C:{s['carbs']}g, F:{s['fat']}g)"
+        for s in calc["mealSlots"]
+    )
+
     return (
         f"{context_block}\n"
-        f"- Diet Preference: {diet_style}\n"
-        f"- Budget Constraint: {budget}\n"
-        f"- Requested Training Days/Week: {training_days}{note_line}\n\n"
-        "Using ALL BMI Report metrics (BMI, BMR, TDEE, healthy weight window, suggested protein) "
-        "and Latest InBody Scan metrics (SMM, PBF, Visceral Fat Level, Weight/Fat/Muscle Control, "
-        "and Segmental Lean/Fat balance if present), build BOTH a complete weekly AI Workout Plan "
-        "and a complete daily AI Diet Plan.\n\n"
-        "Strict requirements:\n"
-        "1. Return ONLY a valid JSON object matching the schema below (no markdown outside JSON).\n"
-        "2. Adapt all exercises strictly to the user's Workout Location ('Going to Gym' vs 'Home Workout').\n"
-        "3. Strictly honor the Budget Constraint when picking meals & ingredients:\n"
-        "   * If 'Student / Budget-Friendly' or 'Strict Low-Budget': use affordable staple proteins (eggs, soya chunks, lentils/dal, chickpeas, oats, rice, seasonal veggies, curds, chicken thighs) and avoid pricey supplements, whey isolate, salmon, or exotic imported foods.\n"
-        "   * If 'Flexible / Premium': higher-end whole foods and supplements are allowed.\n"
-        "4. Include all 7 days in weeklySchedule: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday. "
-        f"Set ~{training_days} active training days (4 exercises each, compact cues) and remaining days as Rest/Active Recovery (isRest=true, exercises=[]).\n"
-        "5. Use only these muscle values: Chest, Back, Shoulders, Biceps, Triceps, Quads, Hamstrings, Glutes, Calves, Core, Cardio, Mobility.\n"
-        "6. For dietPlan.meals, include 4 practical meals (Breakfast, Lunch, Dinner, Snacks) whose macros sum closely to dailyTargets.\n"
-        "7. Keep strings very concise (notes <= 6 words, foods <= 12 words, 2 hydrationAndTips) so output JSON stays compact and complete.\n"
-        "8. If Progress vs Previous Scan deltas are present, explicitly adapt workout volume/cardio and calorie/macro targets based on whether SMM, PBF, BMI, and Weight moved positively or negatively, and mention it in summary.\n\n"
+        f"- Workout Blueprint (pre-computed): {workout_blueprint['splitName']} | {workout_blueprint['cardioAndCore']}\n"
+        f"- Pre-Calculated Meal Macro Slots (DO NOT output numbers, match foods to these):\n{slots_text}\n"
+        f"- Diet Style: {diet_style} | Budget: {budget}{note_line}\n\n"
+        "All numerical targets, sets/reps, and macro splits are already computed by Python.\n"
+        "Your ONLY job is to interpret the user's metrics and return concise recommendations in valid JSON:\n"
+        "1. Return ONLY JSON matching the compact schema (zero extra text).\n"
+        "2. Strictly honor Diet Style and Budget Constraint for meal foods "
+        "(for Budget-Friendly/Low-Budget use eggs, soya chunks, lentils/dal, chickpeas, oats, rice, seasonal veggies, curds, chicken thighs; avoid whey isolate, salmon, or exotic imported foods).\n"
+        "3. Provide 4 meals covering Breakfast, Lunch, Dinner, Snacks (<= 14 words per foods field).\n\n"
         "Required JSON schema:\n"
         "{\n"
-        '  "summary": "2-3 sentence coach assessment connecting BMI + InBody metrics to the training and nutrition plan.",\n'
-        '  "workoutPlan": {\n'
-        '    "splitName": "e.g., 5-Day Lean Recomp Push/Pull/Legs",\n'
-        '    "daysPerWeek": 5,\n'
-        '    "cardioAndCore": "Targeted weekly cardio + core guidance based on PBF & Visceral Fat.",\n'
-        '    "weeklySchedule": [\n'
-        "      {\n"
-        '        "day": "Monday",\n'
-        '        "focus": "Upper Push & Core",\n'
-        '        "durationMin": 55,\n'
-        '        "isRest": false,\n'
-        '        "exercises": [\n'
-        "          {\n"
-        '            "name": "Incline Dumbbell Press",\n'
-        '            "muscle": "Chest",\n'
-        '            "sets": 4,\n'
-        '            "reps": "8-10",\n'
-        '            "weightKg": 20,\n'
-        '            "restSec": 90,\n'
-        '            "notes": "Controlled 3s lowering"\n'
-        "          }\n"
-        "        ]\n"
-        "      }\n"
-        "    ]\n"
-        "  },\n"
-        '  "dietPlan": {\n'
-        '    "strategy": "1 concise sentence explaining calorie & macro calibration.",\n'
-        '    "dailyTargets": {\n'
-        '      "calories": 2250,\n'
-        '      "protein": 165,\n'
-        '      "carbs": 235,\n'
-        '      "fat": 65,\n'
-        '      "waterGlasses": 10\n'
-        "    },\n"
-        '    "meals": [\n'
-        "      {\n"
-        '        "name": "Meal Name",\n'
-        '        "category": "Breakfast",\n'
-        '        "timing": "8:00 AM",\n'
-        '        "calories": 520,\n'
-        '        "protein": 40,\n'
-        '        "carbs": 52,\n'
-        '        "fat": 15,\n'
-        '        "foods": "Exact ingredients & portions",\n'
-        '        "reason": "Why this fits their goal"\n'
-        "      }\n"
-        "    ],\n"
-        '    "hydrationAndTips": ["Tip 1", "Tip 2", "Tip 3"]\n'
-        "  }\n"
+        '  "summary": "2-3 sentences interpreting their BMI, InBody (SMM/PBF/visceral/deltas), and pre-calculated targets.",\n'
+        '  "cardioAndCoreNote": "1 concise sentence explaining why the pre-calculated cardio/core focus fits their scan.",\n'
+        '  "meals": [\n'
+        "    {\n"
+        '      "category": "Breakfast",\n'
+        '      "name": "Meal Name",\n'
+        '      "timing": "8:00 AM",\n'
+        '      "foods": "Budget-friendly ingredients & rough portion",\n'
+        '      "reason": "Short coaching benefit"\n'
+        "    }\n"
+        "  ],\n"
+        '  "hydrationAndTips": ["Tip 1", "Tip 2"]\n'
         "}"
     )
